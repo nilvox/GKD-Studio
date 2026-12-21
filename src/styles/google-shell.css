@@ -30,7 +30,7 @@ html:not([data-preset="cyberpunk"]) body {
   min-height: 100vh;
   margin: 0 auto;
   /* 保留第九版的顶部留白：状态栏下方留出一块呼吸空间，顶栏不要贴着状态栏。 */
-  padding: 2px 14px 20px;
+  padding: 60px 14px 20px;
   gap: var(--gkd-card-gap, 12px);
   background: var(--gkd-bg);
   color: var(--gkd-text);
