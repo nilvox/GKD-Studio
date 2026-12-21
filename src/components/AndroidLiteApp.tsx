@@ -342,7 +342,7 @@ const MAIN_NAV_ITEMS: ReadonlyArray<{
 ];
 
 const VIEW_TITLES: Record<Exclude<AndroidMainView, "workspace">, string> = {
-  home: "GKD Rule Studio",
+  home: "GKD 规则工作室",
   library: "订阅规则库",
   tests: "测试管理",
   settings: "设置",
@@ -4728,6 +4728,50 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
               </div>
             )}
           </div>
+          {!client && localSnapshots.length === 0 && (
+            <div className="android-card home-quickstart-card">
+              <div className="gkd-chooser-head home-quickstart-head">
+                <div className="android-section-title">
+                  <h2>三步完成第一条规则</h2>
+                  <span>不用先研究全部功能，跟着下面三步就能开始。</span>
+                </div>
+                <button
+                  className="android-button gkd-home-guide-button"
+                  type="button"
+                  onClick={() => setGuideOpen(true)}
+                >
+                  <BookOpen size={14} />
+                  完整教程
+                </button>
+              </div>
+              <ol className="home-quickstart-steps">
+                <li>
+                  <span className="home-step-number" aria-hidden="true">1</span>
+                  <span className="home-step-body">
+                    <strong>启动 GKD 的 HTTP 服务</strong>
+                    <small>打开 GKD → 左侧菜单 → HTTP 服务 → 启动服务，然后在上方填入地址并连接。</small>
+                  </span>
+                </li>
+                <li>
+                  <span className="home-step-number" aria-hidden="true">2</span>
+                  <span className="home-step-body">
+                    <strong>选择或导入一条快照</strong>
+                    <small>连接后直接选 GKD 里的快照；没有连接设备时，也可以粘贴分享链接或导入 snapshot.zip。</small>
+                  </span>
+                </li>
+                <li>
+                  <span className="home-step-number" aria-hidden="true">3</span>
+                  <span className="home-step-body">
+                    <strong>点选控件，生成并测试规则</strong>
+                    <small>在快照里选中要处理的控件，添加识别方案后复制规则；需要验证时到「测试」页标记结果。</small>
+                  </span>
+                </li>
+              </ol>
+              <p className="home-quickstart-note">
+                第一次使用建议先看「使用说明」；连接失败时先确认 GKD 服务已启动、地址和端口一致。
+              </p>
+            </div>
+          )}
           {client && (
             <AndroidSnapshotChooser
               loading={loading}
