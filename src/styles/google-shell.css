@@ -29,7 +29,8 @@ html:not([data-preset="cyberpunk"]) body {
   overflow-x: hidden;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 2px 14px 20px;
+  /* 保留第九版的顶部留白：状态栏下方留出一块呼吸空间，顶栏不要贴着状态栏。 */
+  padding: 60px 14px 20px;
   gap: var(--gkd-card-gap, 12px);
   background: var(--gkd-bg);
   color: var(--gkd-text);
@@ -61,7 +62,7 @@ html:not([data-preset="cyberpunk"]) body {
 }
 
 .android-shell.android-workspace-shell {
-  padding-top: 2px;
+  padding-top: 60px;
   padding-bottom: 20px;
 }
 
