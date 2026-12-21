@@ -93,11 +93,11 @@
 ### 第一步：安装 GKD 和本软件
 
 1. 先在手机上安装官方 GKD（包名 `li.songe.gkd`），版本需要 **1.13.0 或更高**。
-   - GKD 官方仓库（官方仓库）：**[gkd-kit/gkd](https://github.com/gkd-kit/gkd)**
-   - GKD 官方 GitHub 发布页（下载 APK）：**[gkd-kit/gkd Releases](https://github.com/gkd-kit/gkd/releases)**
+   - **[GKD 官方仓库](https://github.com/gkd-kit/gkd)**
+   - **[GKD 官方下载页（GitHub Releases）](https://github.com/gkd-kit/gkd/releases)**
 2. 打开 GKD，完成它的基础授权和启用。
 3. 下载本软件的 APK，并安装到同一个手机：
-   - 最新版下载页：[GitHub Releases](https://github.com/1414230610/GKD-Studio/releases)
+   - 最新版下载页：**[本仓库下载地址](https://github.com/1414230610/GKD-Studio/releases)**
    - APK 文件名：`GKD-Studio-0.2.9.apk`
 4. 打开「GKD 规则工作室」。
 
@@ -279,13 +279,9 @@ API Key 只保存在本机应用数据里，用于请求你自己填写的模型
 
 ### 5. 检查更新失败怎么办？
 
-软件会优先访问：
+软件会优先访问 **[本仓库更新清单地址](https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json)**。
 
-```text
-https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json
-```
-
-如果 GitHub 直连较慢，软件会自动尝试配置好的国内镜像地址。也可以直接打开 [Releases](https://github.com/1414230610/GKD-Studio/releases) 手动下载 APK。
+如果 GitHub 直连较慢，软件会自动尝试配置好的国内镜像地址。也可以直接打开 **[本仓库下载地址](https://github.com/1414230610/GKD-Studio/releases)** 手动下载 APK。
 
 ### 6. 安装时提示签名不一致怎么办？
 
@@ -302,8 +298,8 @@ https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json
 
 ## 仓库与版本说明
 
-- 主仓库：[https://github.com/1414230610/GKD-Studio](https://github.com/1414230610/GKD-Studio)
-- 最新下载：[https://github.com/1414230610/GKD-Studio/releases/latest](https://github.com/1414230610/GKD-Studio/releases/latest)
+- 主仓库：**[本仓库 GitHub 主页](https://github.com/1414230610/GKD-Studio)**
+- 最新下载：**[本仓库最新版下载页](https://github.com/1414230610/GKD-Studio/releases/latest)**
 - 版本号：`0.2.9`
 - Android versionCode：`302`
 - 应用包名：`com.gkdstudio.rulestudio72`
@@ -374,7 +370,7 @@ cd android
 ## 上游来源与许可证
 
 - 原作者：**jjjj31**
-- 上游仓库：**[https://github.com/jjjj31/gkd-rule-studio](https://github.com/jjjj31/gkd-rule-studio)**
+- 上游仓库：**[上游仓库：jjjj31/gkd-rule-studio](https://github.com/jjjj31/gkd-rule-studio)**
 - 上游版本：**v0.2.9**
 - 本项目继续沿用 **SATA-2.0** 许可证，完整文本见 [LICENSE](LICENSE)。
 
