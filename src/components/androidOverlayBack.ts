@@ -19,7 +19,6 @@ export interface AndroidOverlayVisibility {
   aiConfigOpen: boolean;
   updatePanelOpen: boolean;
   announcementModalOpen: boolean;
-  supportOpen: boolean;
 }
 
 export interface AndroidOverlayResetClosers {
@@ -36,7 +35,6 @@ export interface AndroidOverlayResetClosers {
   closeAiConfig: () => void;
   closeUpdatePanel: () => void;
   closeAnnouncementModal: () => void;
-  closeSupport: () => void;
 }
 
 export interface AndroidOverlayBackHandlers extends AndroidOverlayResetClosers {
@@ -56,7 +54,6 @@ export interface AndroidOverlayBackHandlers extends AndroidOverlayResetClosers {
   aiConfigOpen: boolean;
   updatePanelOpen: boolean;
   announcementModalOpen: boolean;
-  supportOpen: boolean;
 }
 
 export function hasActiveAndroidOverlay(state: AndroidOverlayVisibility): boolean {
@@ -75,8 +72,7 @@ export function hasActiveAndroidOverlay(state: AndroidOverlayVisibility): boolea
       state.logPageOpen ||
       state.aiConfigOpen ||
       state.updatePanelOpen ||
-      state.announcementModalOpen ||
-      state.supportOpen,
+      state.announcementModalOpen
   );
 }
 
@@ -158,10 +154,6 @@ export function dismissTopAndroidOverlay(
     handlers.closeAnnouncementModal();
     return true;
   }
-  if (handlers.supportOpen) {
-    handlers.closeSupport();
-    return true;
-  }
   return false;
 }
 
@@ -182,5 +174,4 @@ export function closeAllAndroidOverlays(closers: AndroidOverlayResetClosers): vo
   closers.closeAiConfig();
   closers.closeUpdatePanel();
   closers.closeAnnouncementModal();
-  closers.closeSupport();
 }

@@ -28,7 +28,6 @@ function createVisibility(
     aiConfigOpen: false,
     updatePanelOpen: false,
     announcementModalOpen: false,
-    supportOpen: false,
     ...overrides,
   };
 }
@@ -66,8 +65,6 @@ function createBackHandlers(
     closeUpdatePanel: vi.fn(),
     announcementModalOpen: false,
     closeAnnouncementModal: vi.fn(),
-    supportOpen: false,
-    closeSupport: vi.fn(),
     ...overrides,
   };
 }
@@ -153,8 +150,7 @@ describe("androidOverlayBack", () => {
       closeAiConfig: vi.fn(),
       closeUpdatePanel: vi.fn(),
       closeAnnouncementModal: vi.fn(),
-      closeSupport: vi.fn(),
-    };
+      };
 
     closeAllAndroidOverlays(closers);
 

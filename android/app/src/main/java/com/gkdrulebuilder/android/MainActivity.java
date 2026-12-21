@@ -31,6 +31,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
@@ -218,6 +219,16 @@ public class MainActivity extends Activity {
     private WebViewClient createAppWebViewClient() {
         return new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return openHttpUriInBrowser(request != null ? request.getUrl() : null);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return openHttpUriInBrowser(url != null ? Uri.parse(url) : null);
+            }
+
+            @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 boolean didCrash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     && detail != null
@@ -226,6 +237,32 @@ public class MainActivity extends Activity {
                 return true;
             }
         };
+    }
+
+    /**
+     * App 的 WebView 只承载本地页面。所有 http/https 导航都交给系统浏览器，
+     * 避免外部 GitHub 页面覆盖 App 且无法返回。
+     */
+    private boolean openHttpUriInBrowser(Uri uri) {
+        if (uri == null) return false;
+        String scheme = uri.getScheme();
+        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (host == null || host.isEmpty()) return false;
+        launchExternalBrowser(uri);
+        return true;
+    }
+
+    private void launchExternalBrowser(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(intent);
+        } catch (Exception cause) {
+            Toast.makeText(this, "未找到可打开链接的浏览器", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void handleRenderProcessGone(boolean didCrash) {
@@ -883,17 +920,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openExternalUrl(String url) {
-            Uri uri = Uri.parse(url);
+            if (url == null) return;
+            Uri uri = Uri.parse(url.trim());
             String host = uri.getHost();
-            if (!"https".equals(uri.getScheme()) ||
-                !"github.com".equals(host)) return;
+            String scheme = uri.getScheme();
+            if (host == null || host.isEmpty()) return;
+            if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) return;
             mainHandler.post(() -> {
+                Activity activity = context instanceof Activity
+                    ? (Activity) context
+                    : MainActivity.cliInstance;
+                if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                     intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                    context.startActivity(intent);
+                    activity.startActivity(intent);
                 } catch (Exception cause) {
-                    Toast.makeText(context, "无法打开链接", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "未找到可打开链接的浏览器", Toast.LENGTH_SHORT).show();
                 }
             });
         }

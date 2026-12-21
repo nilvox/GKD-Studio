@@ -23,7 +23,6 @@ import {
   ListOrdered,
   Loader2,
   Megaphone,
-  Music2,
   Pencil,
   Plus,
   RefreshCw,
@@ -93,6 +92,8 @@ import { getCandidateGuidance } from "../lib/candidateGuidance";
 import { describeRulePreview } from "../lib/authoringPreview";
 import { ruleContentKey } from "../lib/candidateIdentity";
 import { copyTextToClipboard } from "../lib/clipboard";
+import { APP_REPO_URL } from "../data/appMeta";
+import { openExternalUrl } from "../lib/externalLinks";
 import { redactSecrets } from "../lib/secretRedaction";
 import {
   clearDebugLog,
@@ -537,7 +538,6 @@ export function AndroidLiteApp() {
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [hasUnreadAnnouncementDot, setHasUnreadAnnouncementDot] = useState(false);
-  const [supportOpen, setSupportOpen] = useState(false);
   const [userFeedback, setUserFeedback] = useState<{
     snapshot: ParsedGkdSnapshot | null;
     snapshotId: number | null;
@@ -947,7 +947,6 @@ export function AndroidLiteApp() {
         closeAiConfig: closeAiConfigDialog,
         closeUpdatePanel: () => setUpdatePanelOpen(false),
         closeAnnouncementModal: () => setAnnouncementModalOpen(false),
-        closeSupport: () => setSupportOpen(false),
       });
       setView("home");
       setMessage(null);
@@ -1024,7 +1023,6 @@ export function AndroidLiteApp() {
       aiConfigOpen,
       updatePanelOpen,
       announcementModalOpen,
-      supportOpen,
     }) || Boolean(guideOpen || composePanel || nodeTreeOpen || snapshotImportOpen || localDeleteTarget);
     window.GkdAndroidBridge?.setBackVisible?.(view !== "home" || hasOverlay);
     window.__GkdAndroidBack = () => backHome();
@@ -1050,7 +1048,6 @@ export function AndroidLiteApp() {
     aiConfigOpen,
     updatePanelOpen,
     announcementModalOpen,
-    supportOpen,
     composePanel,
     nodeTreeOpen,
     snapshotImportOpen,
@@ -4365,9 +4362,7 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
         closeUpdatePanel: () => setUpdatePanelOpen(false),
         announcementModalOpen,
         closeAnnouncementModal: () => setAnnouncementModalOpen(false),
-        supportOpen,
-        closeSupport: () => setSupportOpen(false),
-      })
+        })
     ) {
       return;
     }
@@ -4815,7 +4810,7 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
             setLogPageOpen(true);
             void flushToAdbHelper();
           }}
-          onOpenSupport={() => setSupportOpen(true)}
+          onOpenSupport={() => openExternalUrl(APP_REPO_URL)}
           capabilitiesOpen={capabilitiesOpen}
           onOpenCapabilities={() => setCapabilitiesOpen(true)}
           onCloseCapabilities={() => setCapabilitiesOpen(false)}
@@ -5674,6 +5669,10 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
           announcement={announcement}
           onClose={() => setAnnouncementModalOpen(false)}
           onAcknowledge={() => setHasUnreadAnnouncementDot(false)}
+          onCheckUpdate={() => {
+            setAnnouncementModalOpen(false);
+            setUpdatePanelOpen(true);
+          }}
         />
       )}
       {userFeedback && <UserFeedbackPanel
@@ -5692,34 +5691,6 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
         onSnapshotSelect={(id) => void selectFeedbackSnapshot(id)}
         secrets={[aiConfig.apiKey, ...aiProfileStore.profiles.map((profile) => profile.config.apiKey)].filter(Boolean)}
         onClose={closeUserFeedback} />}
-      {supportOpen && (
-        <ModalLayer>
-        <div className="android-dialog-backdrop" role="presentation" onClick={() => setSupportOpen(false)}>
-          <section aria-label="支持作者" aria-modal="true" className="android-dialog android-support-dialog" role="dialog" onClick={(event) => event.stopPropagation()}>
-            <div className="android-dialog-head">
-              <h2>支持作者</h2>
-              <button aria-label="关闭" className="android-icon-button" type="button" onClick={() => setSupportOpen(false)}><X size={16} /></button>
-            </div>
-            <p>如果这个工具帮到了你，欢迎在 GitHub 点个 Star，或在抖音关注我：ooo35194。</p>
-            <div className="android-support-links">
-              <a className="android-button" href="https://github.com/1414230610/GKD-Studio" target="_blank" rel="noopener noreferrer" onClick={(event) => { openSupportLink(event); setSupportOpen(false); }}><Star size={16} />GitHub 仓库</a>
-              <button className="android-button" type="button" onClick={() => {
-                setSupportOpen(false);
-                if (window.GkdAndroidBridge?.openDouyinSearch) {
-                  window.GkdAndroidBridge.openDouyinSearch();
-                } else {
-                  void copyTextToClipboard("ooo35194").then(() => showMainTransient("抖音号已复制"));
-                }
-              }}><Music2 size={16} />打开抖音</button>
-            </div>
-            <button className="android-support-copy" type="button" onClick={() => {
-              void copyTextToClipboard("ooo35194").then(() => showMainTransient("抖音号已复制"));
-              setSupportOpen(false);
-            }}><Copy size={14} />复制抖音号</button>
-          </section>
-        </div>
-        </ModalLayer>
-      )}
     </main>
   );
 }
@@ -6486,13 +6457,6 @@ function AndroidWorkspaceTabs({
       ))}
     </nav>
   );
-}
-
-function openSupportLink(event: MouseEvent<HTMLAnchorElement>): void {
-  if (window.GkdAndroidBridge?.openExternalUrl) {
-    event.preventDefault();
-    window.GkdAndroidBridge.openExternalUrl(event.currentTarget.href);
-  }
 }
 
 function AndroidFlowStepRail({

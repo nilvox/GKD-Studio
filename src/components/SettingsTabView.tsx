@@ -323,7 +323,7 @@ export function SettingsTabView({
           </span>
           <span className="gkd-settings-body">
             <strong>支持作者</strong>
-            <small>GitHub 仓库与开发者关注入口</small>
+            <small>去 GitHub 点个 Star，支持项目持续更新</small>
           </span>
           <ChevronRight size={16} className="gkd-settings-arrow" />
         </button>

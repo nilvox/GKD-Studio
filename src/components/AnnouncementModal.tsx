@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ModalLayer } from "./ModalLayer";
+import { openExternalUrl } from "../lib/externalLinks";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -28,6 +29,7 @@ interface AnnouncementModalProps {
   announcement: Announcement;
   onClose: () => void;
   onAcknowledge?: (announcement: Announcement) => void;
+  onCheckUpdate?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -41,8 +43,13 @@ export default function AnnouncementModal({
   announcement,
   onClose,
   onAcknowledge,
+  onCheckUpdate,
 }: AnnouncementModalProps) {
   const isUpdate = announcement.type === "update";
+  const isRepoUpdateAction = Boolean(
+    announcement.actionUrl &&
+      /github\.com\/1414230610\/GKD-Studio\/releases/i.test(announcement.actionUrl),
+  );
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -241,8 +248,25 @@ export default function AnnouncementModal({
               href={announcement.actionUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(event) => {
+                event.preventDefault();
+                if (isUpdate || isRepoUpdateAction) {
+                  if (onCheckUpdate) {
+                    handleDismiss();
+                    onCheckUpdate();
+                  } else {
+                    openExternalUrl(announcement.actionUrl!);
+                  }
+                  return;
+                }
+                openExternalUrl(announcement.actionUrl!);
+              }}
             >
-              <span>{announcement.actionText || "查看详情"}</span>
+              <span>
+                {isUpdate || isRepoUpdateAction
+                  ? "检查并更新"
+                  : announcement.actionText || "查看详情"}
+              </span>
               <ArrowUpRight size={14} />
             </a>
           )}
