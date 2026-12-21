@@ -397,7 +397,7 @@ html[data-preset="m3-sky"][data-mode="light"] textarea::placeholder {
 }
 
 /* ---- 顶栏卡片内部上方留白：对齐第九版的呼吸感，不把整页往下推 ---- */
-.android-header {
+html[data-preset][data-mode] .android-header {
   padding-top: 60px !important;
 }
 
