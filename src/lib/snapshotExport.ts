@@ -78,7 +78,7 @@ export function buildSnapshotMarkdown(
 
   lines.push(`# GKD 快照导出 — ${appName}`);
   lines.push("");
-  lines.push(`> 由 GKD Rule Studio 导出于 ${formatDateTime(now)}`);
+  lines.push(`> 由 GKD 规则工作室 导出于 ${formatDateTime(now)}`);
   lines.push("");
   lines.push("## 基本信息");
   lines.push("");

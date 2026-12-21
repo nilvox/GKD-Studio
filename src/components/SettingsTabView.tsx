@@ -12,7 +12,8 @@ import {
   Star,
   Type,
 } from "lucide-react";
-import { version as appVersion, license as appLicense } from "../../package.json";
+import { version as appVersion } from "../../package.json";
+import { APP_PACKAGE_NAME } from "../data/appMeta";
 import {
   THEME_PRESETS,
   setFontScale,
@@ -23,8 +24,6 @@ import type { AiConnectionStatus } from "../lib/aiModel";
 import type { DeviceApiClient } from "../lib/deviceApi";
 import { GkdCapabilitiesSheet } from "./GkdCapabilitiesSheet";
 import "../styles/settings-google.css";
-
-const OFFICIAL_ANDROID_PACKAGE = "com.gkdrulebuilder.android";
 
 export interface SettingsTabViewProps {
   appearance: ResolvedAppearance;
@@ -322,8 +321,8 @@ export function SettingsTabView({
             <Star size={17} />
           </span>
           <span className="gkd-settings-body">
-            <strong>支持作者</strong>
-            <small>去 GitHub 点个 Star，支持项目持续更新</small>
+            <strong>支持项目</strong>
+            <small>去 GitHub 点个 Star，支持本项目持续更新</small>
           </span>
           <ChevronRight size={16} className="gkd-settings-arrow" />
         </button>
@@ -344,18 +343,17 @@ export function SettingsTabView({
 
         <div className="gkd-settings-row gkd-settings-row-static gkd-settings-row-meta">
           <span className="gkd-settings-body">
-            <strong>官方包名</strong>
+            <strong>应用包名</strong>
             <small>应用内更新使用的应用标识</small>
           </span>
-          <code className="gkd-about-meta-val">{OFFICIAL_ANDROID_PACKAGE}</code>
+          <code className="gkd-about-meta-val">{APP_PACKAGE_NAME}</code>
         </div>
 
         <div className="gkd-settings-row gkd-settings-row-static">
           <span className="gkd-settings-body">
-            <strong>开源协议</strong>
-            <small>SATA（Star And Thank Author）开源协议</small>
+            <strong>项目说明</strong>
+            <small>基于 GKD Rule Studio 上游开源项目独立维护，非上游官方版本</small>
           </span>
-          <span className="gkd-settings-pill">{appLicense}</span>
         </div>
       </div>
 

@@ -99,7 +99,7 @@ export function exportRawSubscription(
 ): RawSubscriptionDraft {
   return removeUndefinedDeep({
     id: 0,
-    name: "GKD Rule Studio 测试订阅",
+    name: "GKD 规则工作室 测试订阅",
     version: 1,
     author: "local",
     apps: draft.apps.map(cloneAppDraft),

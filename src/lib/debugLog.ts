@@ -1,5 +1,5 @@
 /**
- * Structured debug log for GKD Rule Studio.
+ * Structured debug log for GKD 规则工作室.
  *
  * Two export paths:
  * 1. "Copy report" button → clipboard (always works, no setup)
@@ -200,7 +200,7 @@ export function exportDebugReport(): string {
     (byCategory[e.category] ??= []).push(e);
   }
 
-  let md = "# GKD Rule Studio Debug Report\n\n";
+  let md = "# GKD 规则工作室 Debug Report\n\n";
   md += `Generated: ${new Date().toISOString()}\n`;
   md += `Total entries: ${all.length}\n\n`;
 

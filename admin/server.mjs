@@ -1,5 +1,5 @@
 /**
- * GKD Rule Studio 公告与版本管理后台服务。
+ * GKD 规则工作室 公告与版本管理后台服务。
  * 纯 Node 原生标准库，零外部依赖，任何服务器或本地环境即开即用。
  */
 import { exec } from "node:child_process";
@@ -37,7 +37,7 @@ function loadAnnouncement() {
     const initial = {
       id: "init",
       enabled: false,
-      title: "欢迎使用 GKD Rule Studio",
+      title: "欢迎使用 GKD 规则工作室",
       content: "在这里可以发布给用户的通知、交流群号或使用提示。",
       type: "notice",
       forced: false,
@@ -294,7 +294,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createAppServer();
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`\n==================================================`);
-    console.log(`[GKD Rule Studio] 公告管理后台服务已启动！`);
+    console.log(`[GKD 规则工作室] 公告管理后台服务已启动！`);
     console.log(`管理后台网址: http://localhost:${PORT}`);
     console.log(`手机拉取接口: http://localhost:${PORT}/api/announcement`);
     console.log(`默认管理密码: ${ADMIN_PASSWORD}`);

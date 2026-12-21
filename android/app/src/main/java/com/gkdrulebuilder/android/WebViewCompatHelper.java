@@ -133,7 +133,7 @@ public final class WebViewCompatHelper {
         String versionLabel = formatVersionLabel(info);
         return "当前系统 WebView 内核版本过低（"
             + versionLabel
-            + "），GKD Rule Studio 需要 Chromium "
+            + "），GKD 规则工作室 需要 Chromium "
             + MIN_SUPPORTED_CHROMIUM_MAJOR
             + " 及以上版本才能保证正常渲染与交互。\n\n"
             + "建议先在应用商店或系统更新中升级「Android System WebView」后再打开；"
@@ -147,7 +147,7 @@ public final class WebViewCompatHelper {
         String extraNote
     ) {
         StringBuilder sb = new StringBuilder(256);
-        sb.append("GKD Rule Studio 启动诊断\n");
+        sb.append("GKD 规则工作室 启动诊断\n");
         sb.append("App 版本: ").append(nonEmptyOrUnknown(appVersion)).append('\n');
         sb.append("系统设备: ").append(nonEmptyOrUnknown(systemVersion)).append('\n');
         sb.append("WebView 包名: ")

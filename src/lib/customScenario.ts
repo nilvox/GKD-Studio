@@ -67,7 +67,7 @@ export function buildCustomScenarioPrompt(snapshot: ParsedGkdSnapshot | null): s
     : null;
 
   return [
-    "你是 GKD 规则运行场景分析助手。请先向用户提问，确认这个自动点击规则属于什么场景，然后根据回答给出可导入 GKD Rule Studio 的场景参数。",
+    "你是 GKD 规则运行场景分析助手。请先向用户提问，确认这个自动点击规则属于什么场景，然后根据回答给出可导入 GKD 规则工作室 的场景参数。",
     "",
     "你必须先问用户这些问题：",
     "1. 这个弹窗/广告是在打开 App 后出现、进入页面后出现、还是使用过程中周期出现？",

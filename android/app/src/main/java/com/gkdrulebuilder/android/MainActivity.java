@@ -419,7 +419,7 @@ public class MainActivity extends Activity {
         ClipboardManager manager =
             (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (manager != null) {
-            manager.setPrimaryClip(ClipData.newPlainText("GKD Rule Studio Diagnostics", summary));
+            manager.setPrimaryClip(ClipData.newPlainText("GKD 规则工作室 Diagnostics", summary));
             Toast.makeText(this, "诊断信息已复制", Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(this, "无法访问剪贴板", Toast.LENGTH_SHORT).show();
@@ -914,7 +914,7 @@ public class MainActivity extends Activity {
             ClipboardManager manager =
                 (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (manager != null) {
-                manager.setPrimaryClip(ClipData.newPlainText("GKD Rule Studio", text));
+                manager.setPrimaryClip(ClipData.newPlainText("GKD 规则工作室", text));
             }
         }
 
@@ -975,7 +975,7 @@ public class MainActivity extends Activity {
 
         /**
          * 保存前端导出的文件（base64）。API 29+ 写入公共下载目录
-         * Download/GKD Rule Studio/（MediaStore，无需权限）；老系统落到应用
+         * Download/GKD 规则工作室/（MediaStore，无需权限）；老系统落到应用
          * 外部私有目录并 Toast 提示完整路径。
          */
         @JavascriptInterface
@@ -1013,7 +1013,7 @@ public class MainActivity extends Activity {
                 values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
                 values.put(
                     MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/GKD Rule Studio"
+                    Environment.DIRECTORY_DOWNLOADS + "/GKD 规则工作室"
                 );
                 Uri uri = context
                     .getContentResolver()
@@ -1028,7 +1028,7 @@ public class MainActivity extends Activity {
                     out.write(bytes);
                     out.flush();
                 }
-                return "Download/GKD Rule Studio/" + fileName;
+                return "Download/GKD 规则工作室/" + fileName;
             }
             File dir = context.getExternalFilesDir(null);
             if (dir == null) {

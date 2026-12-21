@@ -342,7 +342,7 @@ const MAIN_NAV_ITEMS: ReadonlyArray<{
 ];
 
 const VIEW_TITLES: Record<Exclude<AndroidMainView, "workspace">, string> = {
-  home: "GKD Rule Studio",
+  home: "GKD 规则工作室",
   library: "订阅规则库",
   tests: "测试管理",
   settings: "设置",

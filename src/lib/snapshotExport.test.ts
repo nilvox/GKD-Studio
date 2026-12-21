@@ -62,7 +62,7 @@ describe("snapshotExport", () => {
     expect(md).toContain("| 应用版本 | 1.2.3 (12) |");
     expect(md).toContain("| Activity | com.demo.MainActivity |");
     expect(md).toContain("| 分辨率 | 1080 × 1920（竖屏） |");
-    expect(md).toContain("由 GKD Rule Studio 导出于 2026-08-16 16:00:00");
+    expect(md).toContain("由 GKD 规则工作室 导出于 2026-08-16 16:00:00");
 
     // 根节点在前、子节点多一级缩进，文本与坐标完整保留。
     const rootLine = md.split("\n").find((line) => line.startsWith("- `android.widget.FrameLayout`"));

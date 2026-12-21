@@ -109,7 +109,7 @@ describe("admin/server.mjs", () => {
     const res = await fetch(`${baseUrl}/`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("GKD Rule Studio");
+    expect(html).toContain("GKD 规则工作室");
     expect(html).toContain("公告发布系统");
   });
 });

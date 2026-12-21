@@ -85,7 +85,7 @@ describe("test subscription draft", () => {
 
     expect(raw).toMatchObject({
       id: 0,
-      name: "GKD Rule Studio 测试订阅",
+      name: "GKD 规则工作室 测试订阅",
       version: 1,
       author: "local",
     });
