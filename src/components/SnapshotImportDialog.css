@@ -1,0 +1,113 @@
+
+.snapshot-import-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(15, 23, 42, 0.38);
+  animation: snapshot-import-fade 220ms ease both;
+}
+.snapshot-import-panel {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 560px);
+  padding: 18px;
+  border: 1px solid var(--gkd-border-strong);
+  border-radius: 26px;
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28);
+  animation: snapshot-import-up 320ms cubic-bezier(0.2, 0.9, 0.3, 1.04) both;
+}
+.snapshot-import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.snapshot-import-head h2 {
+  margin: 0;
+  color: var(--gkd-text);
+  font-size: 18px;
+}
+.snapshot-import-head p {
+  margin: 4px 0 0;
+  color: var(--gkd-muted);
+  font-size: 11px;
+}
+.snapshot-import-section {
+  display: grid;
+  gap: 7px;
+}
+.snapshot-import-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gkd-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+.snapshot-import-row {
+  display: flex;
+  gap: 7px;
+}
+.snapshot-import-row input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.snapshot-import-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px dashed var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.snapshot-import-hint {
+  margin: 0;
+  color: var(--gkd-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.snapshot-import-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gkd-muted);
+  font-size: 10px;
+}
+.snapshot-import-divider::before,
+.snapshot-import-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gkd-border);
+}
+.snapshot-import-error {
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--gkd-danger-soft);
+  color: var(--gkd-danger);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@keyframes snapshot-import-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes snapshot-import-up {
+  from { opacity: 0; transform: translateY(34px); }
+  to { opacity: 1; transform: translateY(0); }
+}

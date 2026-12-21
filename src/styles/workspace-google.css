@@ -1,0 +1,1864 @@
+/* ==========================================================================
+   GKD Rule Studio — 工作区暗灰画布、双层高对比节点框、图标+中文子标签与全部候选抽屉
+   消费 tokens.css 中的 --gkd-* 语义 Token；仅 data-preset="cyberpunk" 保留经典斜切角/霓虹风格。
+   所有覆写均加高权重前缀，确保在任何 CSS 打包顺序下都能覆盖 styles.css 旧规则。
+   ========================================================================== */
+
+/* ---- 工作区卡片容器与顶部操作栏 ---- */
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-card, 20px);
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+  box-shadow: var(--gkd-shadow-card);
+  clip-path: none;
+}
+
+html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.android-workspace-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.gkd-ws-back-btn,
+.gkd-ws-theme-btn {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-title {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-meta strong {
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(15px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gkd-ws-meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-test-manager-button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  white-space: nowrap;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-test-manager-button span,
+.android-workspace-shell .android-test-manager-button.android-button-primary span {
+  color: inherit;
+  font-family: var(--gkd-font-sans);
+  font-size: inherit;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 92px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: var(--gkd-surface-2);
+  clip-path: none;
+  overflow: visible;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-mode-switch button {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: transparent;
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0;
+  clip-path: none;
+  cursor: pointer;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-mode-switch button.mode-switch-active {
+  background: var(--gkd-surface) !important;
+  color: var(--gkd-text) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14) !important;
+}
+
+@media (max-width: 374px) {
+  .android-workspace-meta {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- 独立柔和暗灰截图舞台（浅/深双模式一致，白底广告图边缘清晰可辨） ---- */
+.gkd-ws-canvas-wrap {
+  position: relative;
+  width: min(100%, 440px);
+  margin: 0 auto;
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .screenshot-stage {
+  width: 100%;
+  height: min(58vh, 690px);
+  min-height: 390px;
+  margin: 0 auto;
+  touch-action: none;
+  border: 1px solid var(--gkd-stage-border, rgba(255, 255, 255, 0.1));
+  border-radius: var(--gkd-radius-control, 14px);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.045), transparent 70%),
+    var(--gkd-stage-bg, #1c1e22);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 6px 20px rgba(0, 0, 0, 0.18);
+  clip-path: none;
+}
+
+html[data-preset="cyberpunk"] .android-shell .screenshot-stage {
+  width: 100%;
+  background:
+    linear-gradient(90deg, rgba(0, 240, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(rgba(0, 240, 255, 0.024) 1px, transparent 1px),
+    var(--gkd-stage-bg, #06090e);
+  background-size: 20px 20px;
+  border-color: var(--gkd-stage-border, rgba(0, 240, 255, 0.34));
+}
+
+/* ---- 高对比双层描边节点框（外圈亮白/暗光晕 + 内圈主色框） ---- */
+html:not([data-preset="cyberpunk"]) .android-shell .node-rect {
+  border-width: 2px;
+  border-radius: 6px;
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .node-rect-picked {
+  border: 2px solid #2563eb;
+  background: rgba(37, 99, 235, 0.14);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.42),
+    0 2px 10px rgba(37, 99, 235, 0.42);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .node-rect-hit {
+  border: 2px solid #16a34a;
+  background: rgba(22, 163, 74, 0.15);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.38),
+    0 2px 8px rgba(22, 163, 74, 0.35);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .node-rect-support {
+  border: 2px dashed #f59e0b;
+  background: rgba(245, 158, 11, 0.1);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.4);
+}
+
+html[data-preset="cyberpunk"] .android-shell .node-rect-picked {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 10px rgba(0, 240, 255, 0.45);
+}
+
+html[data-preset="cyberpunk"] .android-shell .node-rect-hit {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.88), 0 0 10px rgba(0, 255, 136, 0.4);
+}
+
+html[data-preset="cyberpunk"] .android-shell .node-rect-support {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.84), 0 0 8px rgba(240, 232, 0, 0.32);
+}
+
+/* ---- 2.6x 拖动放大镜双层外环、准星与内部节点框 ---- */
+html:not([data-preset="cyberpunk"]) .android-shell .screenshot-magnifier {
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 2px #2563eb,
+    0 12px 28px rgba(0, 0, 0, 0.52);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .screenshot-magnifier::before,
+html:not([data-preset="cyberpunk"]) .android-shell .screenshot-magnifier::after {
+  background: rgba(96, 165, 250, 0.92);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.72);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .magnifier-coordinate {
+  background: rgba(17, 20, 26, 0.86);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-family: var(--gkd-font-mono);
+  font-weight: 600;
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .magnifier-node-rect {
+  border-width: 2px;
+  border-radius: 4px;
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .magnifier-node-rect-picked {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.16);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.42);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .magnifier-node-rect-hit {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.17);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.42);
+}
+
+html:not([data-preset="cyberpunk"]) .android-shell .magnifier-node-rect-support {
+  border-color: #f59e0b;
+  border-style: dashed;
+  background: rgba(245, 158, 11, 0.12);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.42);
+}
+
+/* ---- 舞台左下角图例（pointer-events: none 不遮挡选点与拖动） ---- */
+.gkd-stage-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.gkd-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: rgba(17, 20, 26, 0.84);
+  color: #f1f5f9;
+  font-family: var(--gkd-font-sans);
+  font-size: calc(10.5px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.gkd-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.gkd-legend-dot.is-picked {
+  background: #3b82f6;
+}
+
+.gkd-legend-dot.is-hit {
+  background: #22c55e;
+}
+
+.gkd-legend-dot.is-support {
+  background: #f59e0b;
+}
+
+/* ---- 工作区子标签栏（图标 + 中文文字，4/5 栏自适应，触控高度 >= 48px） ---- */
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-tabs {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-card, 20px);
+  background: var(--gkd-surface);
+  box-shadow: var(--gkd-shadow-card);
+  backdrop-filter: none;
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-tabs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--gkd-radius-control, 14px);
+  background: transparent;
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0;
+  clip-path: none;
+  cursor: pointer;
+  transition: background-color 140ms var(--gkd-ease), color 140ms var(--gkd-ease);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-tabs button:hover {
+  background: var(--gkd-surface-2) !important;
+  color: var(--gkd-text) !important;
+  box-shadow: none !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-tabs button.android-tab-active {
+  background: var(--gkd-primary-soft) !important;
+  color: var(--gkd-on-primary-soft) !important;
+  box-shadow: none !important;
+}
+
+html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-tabs {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-tabs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 4px;
+}
+
+/* ---- 工作区内容面板、场景参数卡、候选卡片（Google 预设统一收口到 --gkd-*） ---- */
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-tab-panel {
+  padding: var(--gkd-card-pad, 16px);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-runtime-grid span {
+  padding: 9px 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-mono);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-custom-scenario-box,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-target-summary,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-editor {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-target-summary strong {
+  color: var(--gkd-text);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-target-summary span {
+  color: var(--gkd-muted);
+}
+
+.gkd-candidates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gkd-all-candidates-btn {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  font-size: calc(12px * var(--gkd-font-scale, 1)) !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .gkd-all-candidates-btn {
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  border-color: var(--gkd-border);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item {
+  padding: 12px;
+  border: 1.5px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  clip-path: none;
+  transition: border-color 140ms var(--gkd-ease), background-color 140ms var(--gkd-ease);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item:hover {
+  border-color: var(--gkd-border-strong);
+  background: var(--gkd-surface-3);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item.android-candidate-active {
+  border-color: var(--gkd-primary) !important;
+  background: var(--gkd-primary-soft) !important;
+  box-shadow: none !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-compact .android-candidate-strategy {
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(13.5px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item span {
+  min-width: 0;
+  color: var(--gkd-text-2);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item small {
+  color: var(--gkd-muted);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-item code {
+  color: var(--gkd-code-fg);
+  font-family: var(--gkd-font-mono);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-add {
+  border: 0;
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: var(--gkd-primary);
+  color: var(--gkd-on-primary) !important;
+  padding: 5px 11px;
+  font-family: var(--gkd-font-sans);
+  font-weight: 600;
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-detail {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: var(--gkd-surface);
+  color: var(--gkd-text-2) !important;
+  padding: 5px 11px;
+  font-family: var(--gkd-font-sans);
+  font-weight: 600;
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-details {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-json-preview,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-code-preview {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-code-bg);
+  color: var(--gkd-code-fg);
+  font-family: var(--gkd-font-mono);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-json-preview code,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-code-preview code {
+  color: var(--gkd-code-fg);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .candidate-index-badge {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2) !important;
+  font-family: var(--gkd-font-mono);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-heading strong {
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge.success,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge.low {
+  border-color: transparent;
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge.medium {
+  border-color: transparent;
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge.high {
+  border-color: transparent;
+  background: var(--gkd-danger-soft);
+  color: var(--gkd-danger);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .status-badge.neutral {
+  border-color: transparent;
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status.status-testing {
+  border-color: transparent;
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  box-shadow: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status.status-valid {
+  border-color: transparent;
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status.status-tested {
+  border-color: transparent;
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status.status-invalid,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .inline-test-status.status-mistouch {
+  border-color: transparent;
+  background: var(--gkd-danger-soft);
+  color: var(--gkd-danger);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-candidate-risk-list em {
+  border: 1px solid transparent;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+/* ---- 工作区多步轨、Prompt 与 AI 面板同步语义 Token ---- */
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-rail {
+  border: 0;
+  background: transparent;
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-canvas-nav button,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip-add {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  clip-path: none;
+}
+
+/* 恢复旧版 71 的“添加步骤”按钮：42px 圆角方块 + 虚线边框 + 20px 加号 */
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip-add {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  border: 1px dashed var(--gkd-border);
+  border-radius: 14px;
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip-add svg {
+  width: 20px;
+  height: 20px;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-canvas-nav span {
+  color: var(--gkd-muted);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip strong,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip em,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step strong,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step em {
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-chip-active,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step-active,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step:hover {
+  border-color: var(--gkd-primary) !important;
+  background: var(--gkd-primary-soft) !important;
+  color: var(--gkd-on-primary-soft) !important;
+  box-shadow: none !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step span {
+  color: var(--gkd-text);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step small {
+  color: var(--gkd-muted);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-flow-step code {
+  color: var(--gkd-code-fg);
+  font-family: var(--gkd-font-mono);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-config,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-candidate-card,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-feedback-summary {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-candidate-card.selected {
+  border-color: var(--gkd-primary) !important;
+  background: var(--gkd-primary-soft) !important;
+  box-shadow: none !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-candidate-head strong {
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-candidate-head span,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-risk {
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-candidate-head em {
+  border-color: transparent;
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-selector-list code {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-code-bg);
+  color: var(--gkd-code-fg);
+  font-family: var(--gkd-font-mono);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-message {
+  border: 1px solid transparent;
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-warning {
+  border: 1px solid transparent;
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+  font-family: var(--gkd-font-sans);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-busy {
+  border: 1px solid transparent;
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  font-family: var(--gkd-font-sans);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-feedback-row {
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface);
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-feedback-check {
+  color: var(--gkd-text);
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-feedback-row select,
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-note {
+  border: 1.5px solid var(--gkd-input-border, var(--gkd-border)) !important;
+  border-radius: var(--gkd-radius-control, 14px) !important;
+  background: var(--gkd-input-bg) !important;
+  color: var(--gkd-text) !important;
+  font-family: var(--gkd-font-sans) !important;
+  clip-path: none !important;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-paste-box {
+  border: 0;
+  background: transparent;
+  clip-path: none;
+}
+
+html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-ai-session-trigger {
+  border-color: var(--gkd-border) !important;
+  background: var(--gkd-primary-soft) !important;
+  color: var(--gkd-on-primary-soft) !important;
+}
+
+/* ---- 「查看全部候选」底部抽屉（5 套预设全适配） ---- */
+.gkd-sheet-panel.gkd-candidate-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 84vh;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+/* 预览命中：保留候选抽屉本身，只收矮露出后面的工作区快照与命中框。 */
+.gkd-sheet-backdrop.is-preview-collapsed,
+html[data-preset][data-mode] .gkd-sheet-backdrop.is-preview-collapsed {
+  background: transparent;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+.gkd-sheet-backdrop.is-preview-collapsed .gkd-sheet-panel.gkd-candidate-drawer {
+  pointer-events: auto;
+  box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.32);
+}
+.gkd-candidate-drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.gkd-sheet-panel.gkd-candidate-drawer.is-preview-collapsed .gkd-candidate-drawer-head {
+  cursor: pointer;
+}
+.gkd-candidate-drawer-expand {
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 3px;
+  font-size: 11px;
+}
+
+html[data-preset="cyberpunk"] .gkd-sheet-panel.gkd-candidate-drawer {
+  border-color: var(--gkd-border-strong);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+}
+
+.gkd-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  flex: 0 0 auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.gkd-filter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.gkd-filter-pill {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  clip-path: var(--gkd-btn-clip, none);
+  transition: background-color 140ms var(--gkd-ease), color 140ms var(--gkd-ease), border-color 140ms var(--gkd-ease);
+}
+
+.gkd-filter-pill:hover {
+  border-color: var(--gkd-border-strong);
+  color: var(--gkd-text);
+}
+
+.gkd-filter-pill.active {
+  border-color: transparent;
+  background: var(--gkd-primary);
+  color: var(--gkd-on-primary);
+}
+
+.gkd-drawer-cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.gkd-drawer-cand-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+  border: 1.5px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  clip-path: var(--gkd-card-clip, none);
+  transition: border-color 140ms var(--gkd-ease), background-color 140ms var(--gkd-ease);
+}
+
+.gkd-drawer-cand-item.active {
+  border-color: var(--gkd-primary);
+  background: var(--gkd-primary-soft);
+}
+
+.gkd-drawer-cand-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gkd-drawer-cand-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gkd-drawer-cand-idx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface);
+  border: 1px solid var(--gkd-border);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-mono);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  font-weight: 700;
+}
+
+.gkd-drawer-cand-title strong {
+  font-size: calc(13.5px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  color: var(--gkd-text);
+}
+
+.gkd-drawer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gkd-drawer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface);
+  border: 1px solid var(--gkd-border);
+  color: var(--gkd-text-2);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  clip-path: var(--gkd-btn-clip, none);
+}
+
+.gkd-drawer-chip.tone-good {
+  border-color: transparent;
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success);
+}
+
+.gkd-drawer-chip.tone-primary {
+  border-color: transparent;
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+.gkd-drawer-chip.tone-warn {
+  border-color: transparent;
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+.gkd-drawer-chip.tone-bad {
+  border-color: transparent;
+  background: var(--gkd-danger-soft);
+  color: var(--gkd-danger);
+}
+
+.gkd-drawer-selector-box {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--gkd-radius-control, 14px);
+  border: 1px solid var(--gkd-border);
+  background: var(--gkd-code-bg);
+  color: var(--gkd-code-fg);
+  font-family: var(--gkd-font-mono);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.gkd-drawer-cand-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gkd-drawer-cand-actions .android-button {
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  font-size: calc(12px * var(--gkd-font-scale, 1)) !important;
+}
+
+.gkd-drawer-empty {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px dashed var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-muted);
+  font-size: calc(13px * var(--gkd-font-scale, 1));
+}
+
+@media (max-width: 380px) {
+  .gkd-filter-tabs {
+    gap: 5px;
+  }
+
+  .gkd-filter-pill {
+    padding: 0 9px;
+    font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  }
+}
+.gkd-candidates-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.gkd-node-tree-btn,
+.gkd-compose-btn {
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  font-size: calc(12px * var(--gkd-font-scale, 1)) !important;
+}
+.gkd-compose-btn {
+  border-color: var(--gkd-primary) !important;
+  background: var(--gkd-primary) !important;
+  color: var(--gkd-on-primary) !important;
+}
+.gkd-node-tree-btn {
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+}
+/* 首页导入快照卡片 */
+.snapshot-import-card {
+  display: grid;
+  gap: 10px;
+}
+.snapshot-import-card-hint {
+  margin: 0;
+  color: var(--gkd-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.snapshot-local-list {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gkd-border);
+}
+.snapshot-local-label {
+  color: var(--gkd-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.snapshot-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  font: inherit;
+  text-align: left;
+}
+.snapshot-local-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.snapshot-local-main strong {
+  color: var(--gkd-text);
+  font-size: 12px;
+}
+.snapshot-local-main small {
+  color: var(--gkd-muted);
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snapshot-local-row > span:last-child {
+  flex: 0 0 auto;
+  color: var(--gkd-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* 本地快照行：打开和删除分开，避免按钮嵌套 */
+.snapshot-local-row {
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+}
+.snapshot-local-open-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--gkd-text);
+  font: inherit;
+  text-align: left;
+}
+.snapshot-local-delete {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 0;
+  border-left: 1px solid var(--gkd-border);
+  background: transparent;
+  color: var(--gkd-danger);
+}
+.snapshot-local-open {
+  flex: 0 0 auto;
+  color: var(--gkd-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.snapshot-local-delete-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.42);
+}
+.snapshot-local-delete-dialog {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 360px);
+  padding: 18px;
+  border: 1px solid var(--gkd-border-strong);
+  border-radius: 20px;
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
+}
+.snapshot-local-delete-dialog h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.snapshot-local-delete-dialog p {
+  margin: 0;
+  color: var(--gkd-text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.snapshot-local-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+.snapshot-local-delete-confirm {
+  border-color: var(--gkd-danger) !important;
+  background: var(--gkd-danger) !important;
+  color: #ffffff !important;
+}
+
+/* ---- M3 动作模式切换（截图卡片顶部，轻量分段） ---- */
+.gkd-action-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.gkd-action-mode-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 112px;
+  min-height: 32px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-btn, 999px);
+  background: var(--gkd-surface-2);
+  overflow: hidden;
+}
+
+.gkd-action-mode-switch button {
+  min-height: 30px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.gkd-action-mode-switch button:hover {
+  background: var(--gkd-surface-3, var(--gkd-primary-soft)) !important;
+  color: var(--gkd-text) !important;
+}
+
+.gkd-action-mode-switch button.mode-switch-active,
+.gkd-action-mode-switch button.mode-switch-active:hover {
+  background: var(--gkd-primary-soft) !important;
+  color: var(--gkd-on-primary-soft) !important;
+}
+
+.gkd-action-mode-caption {
+  margin-left: 8px;
+  color: var(--gkd-muted);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+}
+
+/* ---- M3 画布滑动轨迹叠加层、边缘手势警示带与 44px 隔离手柄 ---- */
+.swipe-overlay {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.swipe-overlay-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.swipe-overlay-line {
+  fill: none;
+  stroke: #f97316;
+  stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.swipe-overlay-press-ring {
+  fill: rgba(22, 163, 74, 0.16);
+  stroke: #16a34a;
+  stroke-width: 3;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.swipe-overlay-label {
+  fill: #fff7ed;
+  stroke: rgba(15, 23, 42, 0.88);
+  stroke-width: 3px;
+  paint-order: stroke fill;
+  font-family: var(--gkd-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.swipe-edge-bands {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.swipe-edge-band {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed rgba(239, 68, 68, 0.72);
+  background: rgba(239, 68, 68, 0.13);
+  pointer-events: none;
+}
+
+.swipe-edge-band-left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10%;
+  border-left: 0;
+}
+
+.swipe-edge-band-right {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 10%;
+  border-right: 0;
+}
+
+.swipe-edge-band-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8%;
+  border-top: 0;
+}
+
+.swipe-edge-band-bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 8%;
+  border-bottom: 0;
+}
+
+.swipe-handle {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.swipe-handle:active {
+  cursor: grabbing;
+}
+
+.swipe-handle-readonly {
+  pointer-events: none;
+  cursor: default;
+}
+
+.swipe-handle-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-family: var(--gkd-font-sans);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.92),
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.swipe-handle-dot-start {
+  background: #16a34a;
+}
+
+.swipe-handle-dot-end {
+  background: #f97316;
+}
+
+.swipe-handle-readonly .swipe-handle-dot {
+  opacity: 0.86;
+}
+
+.gkd-legend-dot.is-swipe-start {
+  background: #16a34a;
+}
+
+.gkd-legend-dot.is-swipe-end {
+  background: #f97316;
+}
+
+/* ---- M3 紧凑滑动轨迹条（改进版变体 A） ---- */
+.swipe-trajectory-bar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  margin: 8px auto 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  line-height: 1.5;
+}
+
+.swipe-guide-card {
+  padding: 10px 12px;
+  border: 1px dashed var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-control, 14px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+}
+
+.swipe-trigger-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.swipe-trigger-text {
+  margin-right: 8px;
+  color: var(--gkd-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.swipe-tweaked-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.swipe-chip {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 6px 4px 0;
+  padding: 3px 9px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+}
+
+.swipe-chip-accent {
+  border-color: transparent;
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+.swipe-chip-readonly {
+  border-color: transparent;
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+.swipe-repick-btn {
+  flex: 0 0 auto;
+  min-height: 30px;
+  margin: 0 6px 4px 0;
+  padding: 0 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swipe-repick-btn.is-active {
+  border-color: var(--gkd-primary);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+.swipe-trigger-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.gkd-feature-bar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control, 12px);
+  background: var(--gkd-surface);
+  box-sizing: border-box;
+}
+
+.gkd-feature-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gkd-feature-bar-label {
+  flex: 1 1 150px;
+  min-width: 0;
+  margin: 0 8px 2px 0;
+  color: var(--gkd-text-2);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.gkd-feature-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 4px;
+}
+
+.gkd-feature-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 0 6px 5px 0;
+  padding: 3px 6px 3px 9px;
+  border: 1px solid var(--gkd-warn);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-text);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  line-height: 1.3;
+}
+
+.gkd-feature-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+.gkd-feature-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gkd-text-2);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.swipe-bar-controls {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 2px;
+}
+
+.swipe-direction-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-gap: 6px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.swipe-direction-group .swipe-chip-btn {
+  width: 100%;
+  margin: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.swipe-anchor-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 319px) {
+  .swipe-direction-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.swipe-chip-btn {
+  min-height: 36px;
+  margin: 0 6px 6px 0;
+  padding: 0 12px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.swipe-chip-btn.is-active {
+  border-color: var(--gkd-primary);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+.swipe-restore-btn {
+  border-color: var(--gkd-primary);
+  color: var(--gkd-primary);
+}
+
+.swipe-hard-errors {
+  margin: 4px 0 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--gkd-danger);
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-danger-soft);
+  color: var(--gkd-danger);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  overflow-wrap: anywhere;
+}
+
+.swipe-anchor-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.swipe-anchor-notice-close {
+  flex: 0 0 auto;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.swipe-soft-warnings {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 6px;
+}
+
+.swipe-soft-warning {
+  margin: 2px 0;
+  padding: 4px 8px;
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.swipe-advanced {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--gkd-border);
+}
+
+.swipe-advanced summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--gkd-text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swipe-advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.swipe-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.swipe-field > span {
+  margin-bottom: 4px;
+  color: var(--gkd-text-2);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+}
+
+.swipe-field-required {
+  margin-left: 3px;
+  color: var(--gkd-danger);
+  font-weight: 700;
+}
+
+.swipe-field-input {
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  font-family: var(--gkd-font-mono);
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+}
+
+.swipe-field-input.is-invalid {
+  border-color: var(--gkd-danger);
+}
+
+.swipe-field-error {
+  margin-top: 3px;
+  color: var(--gkd-danger);
+  font-size: calc(10.5px * var(--gkd-font-scale, 1));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.gkd-swipe-hint {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+}
+
+.gkd-action-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: var(--gkd-radius-chip, 999px);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(10.5px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.gkd-action-badge.is-swipe {
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+}
+
+.gkd-flow-delay-hint {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+  font-family: var(--gkd-font-sans);
+  font-size: calc(11px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+}
+
+.android-ai-swipe-summary {
+  margin: 4px 0;
+  padding: 5px 8px;
+  border-radius: var(--gkd-radius-sm, 8px);
+  background: var(--gkd-warn-soft);
+  color: var(--gkd-warn);
+  font-size: calc(11.5px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+}
+
+.android-ai-tweak-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0;
+}
+
+@media (max-width: 420px) {
+  .swipe-advanced-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 旧版工作区打开遮罩 */
+.workspace-loading-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  padding: 24px; background: rgba(8, 8, 20, 0.42);
+  animation: workspace-loading-fade 180ms ease both;
+}
+.workspace-loading-card {
+  display: grid; justify-items: center; gap: 7px; min-width: 190px;
+  padding: 20px 24px; border: 1px solid var(--gkd-border);
+  border-radius: 22px; background: var(--gkd-surface); color: var(--gkd-text);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.3);
+  animation: workspace-loading-rise 300ms cubic-bezier(0.2, 0.9, 0.3, 1.03) both;
+}
+.workspace-loading-card svg { color: var(--gkd-primary); }
+.workspace-loading-card strong { font-size: 14px; }
+.workspace-loading-card span { color: var(--gkd-muted); font-size: 12px; }
+@keyframes workspace-loading-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes workspace-loading-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 滑动场景面板：复制当前规则 */
+.swipe-copy-rule-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--gkd-border);
+}
+.swipe-copy-rule-row .swipe-copy-rule-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+.swipe-copy-rule-row > span {
+  color: var(--gkd-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}

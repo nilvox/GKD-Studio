@@ -1,0 +1,25 @@
+/* 统一模态根：始终位于应用外壳与底部导航之上，本身不拦截未打开弹层时的点击。 */
+#app-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+}
+
+/* 仅真正的弹层根节点接收指针事件；其内部滚动区域照常工作。 */
+#app-modal-root > * {
+  pointer-events: auto;
+}
+
+/* 弹层内部滚动不得串联到底层页面；主应用滚动由 ModalLayer 锁定。 */
+#app-modal-root .announcement-modal-dialog,
+#app-modal-root .android-dialog,
+#app-modal-root .gkd-sheet-panel,
+#app-modal-root .user-feedback-panel,
+#app-modal-root .redact-dialog,
+#app-modal-root .snapshot-import-panel,
+#app-modal-root .copy-rule-panel,
+#app-modal-root .android-manager-page,
+#app-modal-root .android-manager-body {
+  overscroll-behavior: contain;
+}

@@ -1,0 +1,63 @@
+{
+  "checked_at": "2026-11-03T14:39:57.858769+00:00",
+  "target_url": "https://120.25.221.144/gkd-feedback/admin",
+  "status": "passed",
+  "smtp_configured": false,
+  "synthetic_data_removed": true,
+  "synthetic_cleanup_evidence": "ui_delete_http_204",
+  "checks": [
+    "synthetic_feedback_created",
+    "script_style_base_path",
+    "deep_link_restored_after_login",
+    "login_form_cleared",
+    "feature_gkd_zip_contract_visible",
+    "on_demand_single_image_preview",
+    "status_changed_to_resolved",
+    "desktop_layout_without_overflow",
+    "mobile_layout_without_overflow",
+    "screenshot_contains_only_synthetic_detail",
+    "feedback_deleted_through_ui",
+    "network_and_console_clean",
+    "logout_failure_keeps_authenticated_view",
+    "logout_revokes_session"
+  ],
+  "browser": "ruyipage managed Firefox",
+  "layout": {
+    "desktop": {
+      "width": 1440,
+      "horizontal_overflow": false,
+      "metrics": {
+        "innerWidth": 1440,
+        "documentWidth": 1440,
+        "bodyWidth": 1440,
+        "overflowing": 0,
+        "dashboardColumns": "390px 738px"
+      }
+    },
+    "mobile": {
+      "width": 390,
+      "horizontal_overflow": false,
+      "metrics": {
+        "innerWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "overflowing": 0,
+        "dashboardColumns": "358px"
+      }
+    }
+  },
+  "screenshot": "user-feedback-admin.png",
+  "screenshot_list_visible": false,
+  "network": {
+    "csp_present": true,
+    "admin_js_status": 200,
+    "admin_css_status": 200,
+    "list_api_status": 200,
+    "detail_api_status": 200,
+    "status_patch": 200,
+    "delete_status": 204,
+    "image_status": 200,
+    "image_content_type": "image/png"
+  },
+  "error": ""
+}

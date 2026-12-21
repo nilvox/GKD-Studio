@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "scope": "real Firefox against synthetic GKD and feedback data; not Android device acceptance",
+  "generatedAt": "2026-11-05T09:12:51.038338+00:00",
+  "status": "passed",
+  "viewport": {
+    "width": 412,
+    "height": 915,
+    "pixelRatio": 1
+  },
+  "appUrl": "http://127.0.0.1:5174",
+  "fixture": "http://127.0.0.1:8786",
+  "protectedProductionEndpoint": "https://120.25.221.144/gkd-feedback/api/feedback",
+  "fixtureSnapshot": {
+    "id": 4101,
+    "appId": "com.fixture.feedback",
+    "activityId": "com.fixture.feedback.MainActivity",
+    "screenWidth": 1080,
+    "screenHeight": 2400,
+    "isLandscape": false,
+    "appInfo": {
+      "id": "com.fixture.feedback",
+      "name": "反馈验收样本",
+      "versionCode": 41,
+      "versionName": "4.1"
+    },
+    "appName": "反馈验收样本"
+  },
+  "checks": [
+    {
+      "id": "environment",
+      "title": "真实 Firefox、合成 fixture 与 Vite",
+      "status": "passed",
+      "detail": "Firefox 以 412×915 运行；Vite 复用或由本脚本隐藏启动；fixture 监听 8786"
+    },
+    {
+      "id": "connect",
+      "title": "连接 GKD HTTP fixture 并读取快照",
+      "status": "passed",
+      "detail": "页面显示 1 张 fixture 快照，服务端实际收到 getServerInfo 与 getSnapshots"
+    },
+    {
+      "id": "feedback-entry-controls",
+      "title": "首页反馈入口、功能建议与 GKD 版本",
+      "status": "passed",
+      "detail": "首页和面板标题均为“反馈”；分类含“希望有的功能”；连接 fixture 后显示版本“正式版 · 1.13.0 (1130)”；材料默认折叠，展开后可查看诊断导出指引"
+    },
+    {
+      "id": "feedback-file-inputs",
+      "title": "规则文件上传、直接粘贴与诊断 ZIP",
+      "status": "passed",
+      "detail": "规则文件可读取后继续粘贴编辑；诊断 ZIP 由用户手动选择；预览 payload 为功能建议分类，带真实 GKD 版本，规则凭据已脱敏，ZIP 字节保持不变"
+    },
+    {
+      "id": "home-snapshot-selection",
+      "title": "首页反馈可选择快照并启用截图/节点材料",
+      "status": "passed",
+      "detail": "首页反馈显示快照选择器；选择 fixture 后实际读取 getSnapshot/getScreenshot，截图与节点树复选框解除禁用"
+    },
+    {
+      "id": "home-snapshot-autoload",
+      "title": "首页已勾选快照会带入反馈",
+      "status": "passed",
+      "detail": "首页只勾选一张快照时，打开反馈会预选并加载该快照，截图与节点树直接可选"
+    },
+    {
+      "id": "default-attachments",
+      "title": "反馈材料默认均未勾选",
+      "status": "passed",
+      "detail": "当前规则、当前截图、当前节点树三项均默认为 false"
+    },
+    {
+      "id": "inputs",
+      "title": "填写描述、凭据与敏感节点",
+      "status": "passed",
+      "detail": "localStorage 注入合成 API key；描述与错误均含已知密钥；截图与节点树已勾选，敏感节点已手动选择"
+    },
+    {
+      "id": "fullscreen-mask-entry",
+      "title": "截图默认只读，打码进入独立全屏层",
+      "status": "passed",
+      "detail": "材料区仅显示静态截图和“打码”按钮；全屏层覆盖 412×915 视口，底层表单 inert，焦点进入编辑器"
+    },
+    {
+      "id": "pointer-mask",
+      "title": "轻触不落框，拖动才绘制，撤销和整图遮挡可撤回",
+      "status": "passed",
+      "detail": "微小拖动、第二指针与 pointercancel 均为 0 处；真实 pointer 从 (34, 237) 拖到 (378, 338) 后为 1 处；撤销、整图遮挡、再撤销均恢复正确；Escape 回滚并归还“打码”焦点"
+    },
+    {
+      "id": "small-screen-mask",
+      "title": "360×640 窄屏仍可完整编辑",
+      "status": "passed",
+      "detail": "全屏层随视口变为 360×640；画布与“完成”按钮均在可视范围内；随后恢复 412×915"
+    },
+    {
+      "id": "reenter-undo",
+      "title": "重新进入后可以撤销已保存的手动框",
+      "status": "passed",
+      "detail": "再次进入时撤销按钮可用；撤销后取消恢复原框；再次撤销并完成会清除已保存遮罩；可重新画框"
+    },
+    {
+      "id": "snapshot-mask-isolation",
+      "title": "更换快照清空旧遮罩与节点选择",
+      "status": "passed",
+      "detail": "先取消快照再重新选择；旧图的 1 处手动画框与已选节点均归零，新截图重新加载"
+    },
+    {
+      "id": "preview-without-mask-editor",
+      "title": "不进入打码编辑器也可预览截图",
+      "status": "passed",
+      "detail": "重新选择快照后直接整理材料，预览页仍生成脱敏截图，无需打开全屏编辑器"
+    },
+    {
+      "id": "preview-save",
+      "title": "预览脱敏材料并保存 IndexedDB 草稿",
+      "status": "passed",
+      "detail": "预览显示合成截图与节点 JSON；IndexedDB 草稿已存在；手机视口无横向溢出"
+    },
+    {
+      "id": "offline-failure",
+      "title": "首次提交模拟断网并保留草稿",
+      "status": "passed",
+      "detail": "只拦截生产反馈 URL；未发真实请求；页面显示已保留脱敏草稿，IndexedDB latest 仍存在"
+    },
+    {
+      "id": "request-privacy",
+      "title": "请求体凭据、节点与图片打码",
+      "status": "passed",
+      "detail": "生产端点替身收到 2 个附件；正文与 nodes.json 不含已知 key/节点文字/资源 ID；PNG (200,145) 从原图像素变为纯黑"
+    },
+    {
+      "id": "source-unchanged",
+      "title": "脱敏不修改工作区源节点",
+      "status": "passed",
+      "detail": "返回整理后节点列表仍显示原 text/vid；仅预览 payload 被脱敏"
+    },
+    {
+      "id": "unchanged-repreview",
+      "title": "内容不变再次预览复用草稿 clientId",
+      "status": "passed",
+      "detail": "返回整理后未修改材料，confirm 合成放行后再次预览保存；IndexedDB 草稿仍使用首次 clientId"
+    },
+    {
+      "id": "offline-repreview-idempotency",
+      "title": "再次离线重试保持同 body 与 clientId",
+      "status": "passed",
+      "detail": "第二次离线请求的完整 body、clientId 和 Idempotency-Key 与首轮一致"
+    },
+    {
+      "id": "reload-draft",
+      "title": "整页 reload 后从首页继续同一草稿",
+      "status": "passed",
+      "detail": "reload 后首页反馈入口显示继续草稿；打开后恢复预览，发送同意框回到未勾选"
+    },
+    {
+      "id": "retry-success",
+      "title": "手动重试成功后清理草稿",
+      "status": "passed",
+      "detail": "合成回执 uf-browser-20261029-ok；三次 clientId/body 完全一致，Idempotency-Key 等于 clientId；成功后草稿已清除"
+    },
+    {
+      "id": "draft-cleared-ui",
+      "title": "成功回执后可再次打开且无旧草稿",
+      "status": "passed",
+      "detail": "重新打开反馈面板未显示继续草稿或删除草稿入口"
+    },
+    {
+      "id": "corrupt-draft",
+      "title": "损坏 IndexedDB 草稿可删除",
+      "status": "passed",
+      "detail": "注入 schema 损坏记录后页面给出可删除提示；删除按钮清理 IndexedDB latest"
+    },
+    {
+      "id": "workspace-mask-back",
+      "title": "工作区打开打码时返回只退出编辑器",
+      "status": "passed",
+      "detail": "从工作区 history entry 进入全屏打码后回退；编辑器关闭、反馈面板保留、工作区不跳回首页，临时 history 标记已清理"
+    },
+    {
+      "id": "escape-close",
+      "title": "Escape 可关闭反馈对话框",
+      "status": "passed",
+      "detail": "真实 Firefox 键盘 Escape 触发面板卸载"
+    },
+    {
+      "id": "horizontal-overflow",
+      "title": "最终手机视口无横向溢出",
+      "status": "passed",
+      "detail": "收尾首页 document.scrollWidth 不超过 412px 视口"
+    }
+  ],
+  "feedbackCalls": [
+    {
+      "mode": "offline",
+      "url": "https://120.25.221.144/gkd-feedback/api/feedback",
+      "clientId": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "idempotencyKey": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "bodySha256": "503dffd1f1eef8963b4638a54e3e0532d2a33a1e12cf99add016aa86c7178cfa",
+      "attachmentNames": [
+        "nodes.json",
+        "screenshot.png"
+      ]
+    },
+    {
+      "mode": "offline",
+      "url": "https://120.25.221.144/gkd-feedback/api/feedback",
+      "clientId": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "idempotencyKey": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "bodySha256": "503dffd1f1eef8963b4638a54e3e0532d2a33a1e12cf99add016aa86c7178cfa",
+      "attachmentNames": [
+        "nodes.json",
+        "screenshot.png"
+      ]
+    },
+    {
+      "mode": "success",
+      "url": "https://120.25.221.144/gkd-feedback/api/feedback",
+      "clientId": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "idempotencyKey": "9363547f-8188-4b24-8bdc-5a99af9a28e1",
+      "bodySha256": "503dffd1f1eef8963b4638a54e3e0532d2a33a1e12cf99add016aa86c7178cfa",
+      "attachmentNames": [
+        "nodes.json",
+        "screenshot.png"
+      ]
+    }
+  ],
+  "screenshot": "docs/verification/user-feedback-mobile.png",
+  "failure": null,
+  "findings": [
+    {
+      "id": "none",
+      "status": "closed",
+      "observed": "All requested browser checks passed."
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+.node-selection-panel {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-card);
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+}
+
+.node-selection-heading {
+  display: grid;
+  gap: 5px;
+}
+
+.node-selection-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.node-selection-heading strong {
+  color: var(--gkd-text);
+  font-size: 13px;
+}
+
+.node-selection-heading span,
+.node-selection-empty span {
+  color: var(--gkd-text-2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.node-selection-actual-summary {
+  padding: 6px 8px;
+  border: 1px solid var(--gkd-success);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-success-soft);
+  color: var(--gkd-success) !important;
+  overflow-wrap: anywhere;
+}
+
+.node-selection-options {
+  display: grid;
+  gap: 6px;
+}
+
+.node-selection-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.node-selection-option:hover,
+.node-selection-option:focus-visible {
+  border-color: var(--gkd-border-strong);
+  outline: none;
+  background: var(--gkd-primary-soft);
+}
+
+.node-selection-option.is-picked {
+  border-color: var(--gkd-border-strong);
+  background: var(--gkd-primary-soft);
+}
+
+.node-selection-option-main {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.node-selection-option-main strong,
+.node-selection-option-main span,
+.node-selection-bounds {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-selection-option-main strong {
+  color: var(--gkd-text);
+  font-size: 12px;
+}
+
+.node-selection-option-main span,
+.node-selection-bounds {
+  color: var(--gkd-text-2);
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 10px;
+}
+
+.node-selection-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.node-selection-tags span {
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--gkd-border);
+  color: var(--gkd-text-2);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.node-selection-bounds {
+  grid-column: 1 / -1;
+}
+
+.node-selection-warning,
+.node-selection-empty {
+  color: var(--gkd-danger);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.node-selection-empty {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.node-selection-empty > div {
+  display: grid;
+  gap: 3px;
+}
+
+.node-selection-empty strong {
+  color: var(--gkd-text);
+  font-size: 12px;
+}
+
+.node-selection-empty button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  cursor: pointer;
+  font-size: 12px;
+}

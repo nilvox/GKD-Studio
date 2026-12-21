@@ -1,0 +1,98 @@
+
+.node-tree-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 82vh;
+  overflow: hidden;
+  border-radius: 26px 26px 0 0;
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+}
+.node-tree-picker .gkd-sheet-head {
+  padding: 0 4px;
+}
+.node-tree-picker .gkd-sheet-head h2 {
+  margin: 0;
+  color: var(--gkd-text);
+  font-size: 17px;
+}
+.node-tree-picker .gkd-sheet-head p {
+  margin: 3px 0 0;
+  color: var(--gkd-muted);
+  font-size: 11px;
+}
+.gkd-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.node-tree-search {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1.5px solid var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+  font: inherit;
+  font-size: 12px;
+}
+.node-tree-list {
+  display: grid;
+  gap: 3px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.node-tree-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gkd-text);
+  text-align: left;
+}
+.node-tree-row:hover,
+.node-tree-row:focus-visible,
+.node-tree-row.is-current {
+  border-color: var(--gkd-border-strong);
+  background: var(--gkd-primary-soft);
+  outline: none;
+}
+.node-tree-type {
+  color: var(--gkd-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.node-tree-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--gkd-text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-tree-meta {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--gkd-muted);
+  font-size: 10px;
+}
+.node-tree-empty,
+.node-tree-foot {
+  margin: 0;
+  color: var(--gkd-muted);
+  font-size: 11px;
+  text-align: center;
+}
+.node-tree-foot {
+  padding: 2px 0 8px;
+}

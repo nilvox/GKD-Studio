@@ -1,0 +1,139 @@
+html[data-preset][data-mode] body{background-attachment:fixed}
+html[data-preset][data-mode] .android-shell{max-width:720px;padding-left:16px;padding-right:16px}
+html[data-preset][data-mode] .android-header{z-index:30;padding:8px 16px 8px;min-height:58px;margin:0 -16px;position:sticky;top:0}
+.android-brand-mark{border-radius:12px}
+.gkd-topbar-title{font-size:calc(20px * var(--gkd-font-scale,1));letter-spacing:-.02em;font-weight:720}
+html[data-preset][data-mode] .android-card,html[data-preset][data-mode] .gkd-connect-strip-card,html[data-preset][data-mode] .android-snapshot-chooser{border-radius:26px}
+html[data-preset][data-mode] .android-card:before{display:none}
+.android-section-title h2,.gkd-chooser-head h2{font-size:calc(17px * var(--gkd-font-scale,1));letter-spacing:-.01em;font-weight:700}
+html[data-preset][data-mode] .android-button{border:1px solid var(--gkd-border);min-height:40px;border-radius:999px;padding:0 16px;font-weight:650;transition:transform .14s,box-shadow .14s,background .14s}
+html[data-preset][data-mode] .android-button:active{transform:scale(.97)}
+html[data-preset][data-mode] .android-input,html[data-preset][data-mode] .android-select,html[data-preset][data-mode] input:not([type=checkbox]):not([type=radio]):not([type=search]),html[data-preset][data-mode] textarea,html[data-preset][data-mode] select{min-height:46px;border:1px solid var(--gkd-input-border)!important;border-radius:16px!important}
+html[data-preset][data-mode] input:focus,html[data-preset][data-mode] textarea:focus,html[data-preset][data-mode] select:focus{outline-offset:0}
+html[data-preset][data-mode] .gkd-bottom-nav{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:30;border-radius:24px;width:auto;max-width:652px;height:68px;margin:0 auto;padding:6px 10px;position:fixed;transform:none}
+html[data-preset][data-mode] .gkd-nav-pill{border-radius:14px;width:56px;height:34px}
+html[data-preset][data-mode] .android-shell.gkd-shell-has-nav{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+html[data-preset][data-mode] .android-shell.gkd-shell-has-nav.gkd-has-selection-bar{padding-bottom:calc(184px + env(safe-area-inset-bottom,0px))}
+html[data-preset][data-mode] .android-workspace-stage{border-radius:28px!important;padding:10px!important}
+html[data-preset][data-mode] .screenshot-stage{border-radius:22px!important}
+html[data-preset][data-mode] .android-workspace-tabs{border-radius:20px;gap:5px;padding:5px;display:flex}
+html[data-preset][data-mode] .android-workspace-tabs button{min-height:44px;border-radius:15px;flex:1 1 0;font-weight:620}
+html[data-preset][data-mode] .android-tab-panel{border-radius:28px}
+html[data-preset][data-mode] .gkd-candidates-head{padding-bottom:10px}
+html[data-preset][data-mode] .gkd-sheet-panel,html[data-preset][data-mode] .android-dialog{border-radius:28px 28px 0 0}
+html[data-preset][data-mode] .copy-rule-panel{border-radius:28px 28px 0 0}
+html[data-preset][data-mode] .android-home{gap:14px}
+html[data-preset][data-mode] .gkd-selection-bar{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important;border-radius:22px!important}
+html[data-preset][data-mode] .android-shell.gkd-shell-has-nav .android-main-toast,html[data-preset][data-mode] .android-shell.gkd-shell-has-nav .library-notice{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+html[data-preset][data-mode] .android-shell.gkd-shell-has-nav.gkd-has-selection-bar .android-main-toast{bottom:calc(188px + env(safe-area-inset-bottom,0px))!important}
+html[data-preset][data-mode] .gkd-selection-mode-tag,html[data-preset][data-mode] .gkd-legend-pill{border-radius:999px}
+html[data-preset][data-mode] body{background-attachment:scroll!important}
+html[data-preset][data-mode] .android-header{position:relative!important}
+html[data-preset][data-mode],html[data-preset][data-mode] body,html[data-preset][data-mode] .android-shell{touch-action:pan-y;overscroll-behavior-y:auto}
+html[data-preset][data-mode] .gkd-sheet-backdrop,html[data-preset][data-mode] .android-dialog-backdrop,html[data-preset][data-mode] .announcement-modal-backdrop,html[data-preset][data-mode] .snapshot-import-backdrop,html[data-preset][data-mode] .snapshot-local-delete-backdrop{animation:.32s both aurora-overlay-fade!important}
+html[data-preset][data-mode] .copy-rule-panel-backdrop{animation:.32s both aurora-overlay-fade!important}
+html[data-preset][data-mode] .copy-rule-panel{transition:opacity .4s!important;animation:none!important}
+html[data-preset][data-mode] .snapshot-manager-bar{animation:.46s cubic-bezier(.18,.86,.28,1.03) both aurora-panel-rise!important}
+html[data-preset][data-mode] .gkd-selection-bar{animation:.42s cubic-bezier(.18,.86,.28,1.03) both aurora-nav-up!important}
+html[data-preset][data-mode] .gkd-selection-bar{width:min(100% - 24px,656px)!important;animation:.32s both aurora-selection-fade!important;left:50%!important;right:auto!important;transform:translate(-50%)!important}
+html[data-preset][data-mode] .gkd-sheet-panel.gkd-candidate-drawer{overscroll-behavior:contain;max-height:100vh}
+html[data-preset][data-mode] .gkd-drawer-cand-list{overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;flex:auto;min-height:0;overflow-y:auto}
+html[data-preset][data-mode] .gkd-sheet-backdrop{overscroll-behavior:contain}
+html[data-preset][data-mode] .gkd-sheet-panel,html[data-preset][data-mode] .android-dialog,html[data-preset][data-mode] .announcement-modal-dialog,html[data-preset][data-mode] .snapshot-import-panel,html[data-preset][data-mode] .snapshot-local-delete-dialog{animation:.56s cubic-bezier(.18,.86,.28,1.03) both aurora-panel-slide!important}
+html[data-preset][data-mode] .gkd-sheet-backdrop,html[data-preset][data-mode] .android-dialog-backdrop,html[data-preset][data-mode] .announcement-modal-backdrop,html[data-preset][data-mode] .snapshot-import-backdrop,html[data-preset][data-mode] .snapshot-local-delete-backdrop{animation:.36s both aurora-overlay-fade!important}
+html[data-preset][data-mode] .gkd-sheet-panel{will-change:opacity;animation:.44s both aurora-sheet-fade-only!important;transform:none!important}
+html[data-preset][data-mode] .gkd-sheet-backdrop{animation:.3s both aurora-overlay-fade!important}
+html[data-preset][data-mode] .gkd-sheet-backdrop,html[data-preset][data-mode] .copy-rule-panel-backdrop,html[data-preset][data-mode] .android-dialog-backdrop,html[data-preset][data-mode] .announcement-modal-backdrop,html[data-preset][data-mode] .snapshot-import-backdrop,html[data-preset][data-mode] .snapshot-local-delete-backdrop{touch-action:none!important;overscroll-behavior:none!important}
+html[data-preset][data-mode] .copy-rule-panel{overscroll-behavior:contain!important}
+html[data-preset][data-mode] .copy-rule-panel-head,html[data-preset][data-mode] .copy-rule-panel-handle{touch-action:none!important}
+html[data-preset][data-mode] .copy-rule-panel{scrollbar-width:none;overscroll-behavior:contain!important;overflow-y:auto!important}
+html[data-preset][data-mode] .copy-rule-panel::-webkit-scrollbar{display:none}
+html[data-preset][data-mode] .copy-rule-panel-head,html[data-preset][data-mode] .copy-rule-panel-scenario{flex:none}
+html[data-preset][data-mode] .copy-rule-panel-body{flex:none!important;min-height:auto!important;overflow:visible!important}
+html[data-preset][data-mode] .copy-rule-panel-footer{z-index:4;flex:none;margin-top:auto;position:sticky!important;bottom:0!important}
+html[data-preset][data-mode] .android-input,html[data-preset][data-mode] .android-select,html[data-preset][data-mode] .android-textarea,html[data-preset][data-mode] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=search]),html[data-preset][data-mode] textarea,html[data-preset][data-mode] select{min-height:47px!important;border-radius:15px!important;padding:0 14px!important}
+html[data-preset][data-mode] input:focus,html[data-preset][data-mode] textarea:focus,html[data-preset][data-mode] select:focus{outline-offset:0!important}
+html[data-preset][data-mode] .copy-rule-panel-search{border-radius:18px!important;align-items:center!important;gap:10px!important;min-height:52px!important;padding:6px 10px 6px 8px!important;display:flex!important}
+html[data-preset][data-mode] .copy-rule-panel-search:focus-within{outline-offset:0!important}
+html[data-preset][data-mode] .copy-rule-panel-search>svg{border-radius:11px;flex:none;width:30px!important;height:30px!important;padding:7px!important}
+html[data-preset][data-mode] .copy-rule-panel-search input{flex:auto;min-width:0;min-height:38px!important;font-size:calc(13px * var(--gkd-font-scale,1))!important;border:0!important;border-radius:0!important;padding:0 2px!important}
+html[data-preset][data-mode] .copy-rule-panel-search input:focus{outline:none!important}
+html[data-preset][data-mode] .copy-rule-panel-search input::-webkit-search-cancel-button{filter:grayscale(.2)}
+html[data-preset][data-mode] .copy-rule-panel-field-title,html[data-preset][data-mode] .copy-rule-panel-field>span,html[data-preset][data-mode] .copy-rule-panel-label{letter-spacing:.01em;font-weight:600}
+html[data-preset][data-mode] .copy-rule-panel-handle{border-radius:26px 26px 0 0;flex:none;z-index:8!important;position:sticky!important;top:0!important}
+.workspace-loading-backdrop{z-index:60;place-items:center;padding:24px;animation:.18s both workspace-loading-fade;display:grid;position:fixed;inset:0}
+.workspace-loading-card{min-width:190px;border-radius:22px;justify-items:center;gap:7px;padding:20px 24px;animation:.3s cubic-bezier(.2,.9,.3,1.03) both workspace-loading-rise;display:grid}
+.workspace-loading-card strong{font-size:14px}
+.workspace-loading-card span{font-size:11px}
+html[data-preset][data-mode] .android-workspace-shell{animation:.3s cubic-bezier(.2,.9,.3,1.03) both workspace-enter!important}
+html[data-preset][data-mode] .gkd-sheet-panel.gkd-candidate-drawer{min-height:0!important;max-height:100vh!important;animation:.32s both candidate-sheet-fade!important;transform:none!important}
+html[data-preset][data-mode] .android-workspace-shell{animation:.26s both workspace-fade-only!important;transform:none!important}
+html[data-preset][data-mode] .gkd-sheet-backdrop{align-items:center!important}
+html[data-preset][data-mode] .gkd-sheet-panel.gkd-candidate-drawer{max-height:100vh;max-height:100vh!important;transform:none!important}
+html[data-preset][data-mode] .gkd-candidate-handle{cursor:grab;position:relative;touch-action:none!important;width:100%!important;height:30px!important;margin:-8px auto 0!important}
+html[data-preset][data-mode] .gkd-candidate-handle:after{content:"";border-radius:999px;width:44px;height:5px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+html[data-preset][data-mode] .gkd-sheet-panel.gkd-candidate-drawer{max-height:100vh!important}
+html[data-preset][data-mode] .gkd-sheet-backdrop{touch-action:auto!important}
+html[data-preset][data-mode] .copy-rule-panel{will-change:auto!important}
+html[data-preset][data-mode] .gkd-drawer-cand-actions{flex-wrap:nowrap!important}
+html[data-preset][data-mode] .gkd-drawer-cand-actions .android-button{text-align:initial;white-space:nowrap!important;flex:none!important;min-width:0!important}
+html[data-preset][data-mode] .gkd-drawer-cand-actions{flex-wrap:nowrap!important;justify-content:flex-end!important;gap:8px!important;display:flex!important}
+html[data-preset][data-mode] .gkd-drawer-cand-actions .android-button{width:auto!important;min-height:32px!important;font-size:calc(12px * var(--gkd-font-scale,1))!important;white-space:nowrap!important;text-align:initial!important;flex:none!important;padding:0 12px!important}
+.usage-guide-header-button{flex:none}
+html[data-preset][data-mode] .usage-guide-sheet{max-height:min(82vh,680px)}
+.usage-guide-list{flex-direction:column;gap:10px;padding:4px 0 10px;display:flex}
+.usage-guide-step{border:1px solid var(--gkd-border);border-radius:16px;align-items:flex-start;gap:12px;padding:12px;display:flex}
+.usage-guide-icon{width:34px;height:34px;border-radius:11px;flex:none;place-items:center;display:grid}
+.usage-guide-step strong{margin-bottom:4px;font-size:14px;display:block}
+.usage-guide-step p{margin:0;font-size:12px;line-height:1.65}
+.usage-guide-foot{margin:2px 2px 6px;font-size:11px;line-height:1.6}
+html[data-preset][data-mode] .gkd-drawer-cand-actions{gap:6px!important}
+html[data-preset][data-mode] .gkd-drawer-cand-actions .android-button{font-size:calc(11px * var(--gkd-font-scale,1))!important;padding:0 8px!important}
+html[data-preset][data-mode] .android-header{border-radius:24px!important;margin:0 0 10px!important;padding:10px 12px!important}
+html[data-preset][data-mode] .android-title-row{min-width:0!important}
+html[data-preset][data-mode] .gkd-topbar-title{text-overflow:ellipsis!important;white-space:nowrap!important;overflow:hidden!important}
+html[data-preset][data-mode] .android-header-actions{min-width:0;flex-wrap:nowrap!important;gap:6px!important}
+html[data-preset][data-mode] .gkd-conn-pill{max-width:118px!important}
+html[data-preset][data-mode] .gkd-conn-pill>span:last-child{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+html[data-preset][data-mode] .gkd-guide-button{border:1px solid var(--gkd-border);min-height:32px;font:inherit;font-size:clamp(11px, calc(11px * var(--gkd-font-scale,1)), 13px);white-space:nowrap;cursor:pointer;border-radius:11px;flex:none;padding:0 10px;font-weight:650}
+html[data-preset][data-mode] .android-header{grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-areas:"title guide announce""conn conn conn"!important;align-items:center!important;gap:8px!important;display:grid!important}
+html[data-preset][data-mode] .android-title-row{grid-area:title!important}
+html[data-preset][data-mode] .android-header-actions{display:contents!important}
+html[data-preset][data-mode] .gkd-guide-button{grid-area:guide!important}
+html[data-preset][data-mode] .announcement-header-button{grid-area:announce!important}
+html[data-preset][data-mode] .gkd-conn-pill{grid-area:conn!important;justify-self:start!important;max-width:100%!important}
+html[data-preset][data-mode] .copy-rule-panel{border-radius:26px 26px 0 0!important;max-height:100vh!important}
+html[data-preset][data-mode] .copy-rule-panel-section-head .copy-rule-panel-button.primary{border-radius:12px!important;min-height:44px!important;padding:0 16px!important;font-size:14px!important}
+html[data-preset][data-mode] .copy-rule-panel-section-head .copy-rule-panel-button.primary svg{width:17px!important;height:17px!important}
+html[data-preset][data-mode] .android-workspace-shell .android-flow-chip-add{border-radius:14px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important}
+html[data-preset][data-mode] .android-workspace-shell .android-flow-chip-add svg{width:20px!important;height:20px!important}
+html[data-preset][data-mode] .copy-rule-panel-node:hover,html[data-preset][data-mode] .copy-rule-panel-node:active,html[data-preset][data-mode] .copy-rule-panel-node:focus-visible{-webkit-tap-highlight-color:transparent}
+html[data-preset][data-mode] .copy-rule-panel-node:hover,html[data-preset][data-mode] .copy-rule-panel-node:active,html[data-preset][data-mode] .copy-rule-panel-node:focus,html[data-preset][data-mode] .copy-rule-panel-node:focus-visible{-webkit-tap-highlight-color:transparent}
+html[data-preset][data-mode] .copy-rule-panel-head{touch-action:none!important}
+html[data-preset][data-mode] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=search]),html[data-preset][data-mode] textarea,html[data-preset][data-mode] .android-input,html[data-preset][data-mode] .android-textarea,html[data-preset][data-mode] .android-select{box-sizing:border-box;min-height:var(--form-height)!important;border:1px solid var(--form-border)!important;border-radius:var(--form-radius)!important;font-size:calc(14px * var(--gkd-font-scale,1))!important;padding:0 14px!important}
+html[data-preset][data-mode] textarea{line-height:1.55;padding:12px 14px!important}
+html[data-preset][data-mode] input::placeholder,html[data-preset][data-mode] textarea::placeholder{opacity:1}
+html[data-preset][data-mode] input:focus,html[data-preset][data-mode] textarea:focus,html[data-preset][data-mode] .android-input:focus,html[data-preset][data-mode] .android-textarea:focus,html[data-preset][data-mode] .android-select:focus{border:2px solid var(--form-border-focus)!important;outline:none!important;padding:0 13px!important}
+html[data-preset][data-mode] textarea:focus{padding:11px 13px!important}
+html[data-preset][data-mode] select{box-sizing:border-box;cursor:pointer;min-height:var(--form-height)!important;border:1px solid var(--form-border)!important;border-radius:var(--form-radius)!important;appearance:none!important;padding:0 44px 0 14px!important}
+html[data-preset][data-mode] select:focus{border:2px solid var(--form-border-focus)!important;outline:none!important;padding:0 43px 0 13px!important}
+html[data-preset][data-mode] details>summary{box-sizing:border-box;min-height:var(--form-height);border:1px solid var(--form-border);border-radius:var(--form-radius);cursor:pointer;align-items:center;list-style:none;display:flex;position:relative;padding:0 38px 0 12px!important}
+html[data-preset][data-mode] details>summary::-webkit-details-marker{display:none}
+html[data-preset][data-mode] details>summary:after{content:"";border-right:2.4px solid var(--form-arrow);border-bottom:2.4px solid var(--form-arrow);width:9px;height:9px;transition:transform .22s cubic-bezier(.2,.9,.3,1.15);position:absolute;top:50%;right:15px;transform:translateY(-65%)rotate(45deg)}
+html[data-preset][data-mode] details[open]>summary:after{transform:translateY(-35%)rotate(-135deg)}
+html[data-preset][data-mode] .copy-rule-panel-step-toggle{position:relative;min-height:var(--form-height)!important;padding-right:36px!important}
+html[data-preset][data-mode] .copy-rule-panel-step-toggle:after{content:"";border-right:2.4px solid var(--form-arrow);border-bottom:2.4px solid var(--form-arrow);width:8px;height:8px;transition:transform .22s cubic-bezier(.2,.9,.3,1.15);position:absolute;top:50%;right:12px;transform:translateY(-65%)rotate(45deg)}
+html[data-preset][data-mode] .copy-rule-panel-step-toggle[aria-expanded=true]:after{transform:translateY(-35%)rotate(-135deg)}
+html[data-preset][data-mode] .copy-rule-panel-search input,html[data-preset][data-mode] .copy-rule-panel-search input:focus{min-height:38px!important;border:0!important;border-radius:0!important;outline:none!important;padding:0 2px!important}
+@keyframes aurora-overlay-fade{0%{opacity:0}to{opacity:1}}
+@keyframes aurora-panel-rise{0%{opacity:0;transform:translateY(42px)}to{opacity:1;transform:translateY(0)}}
+@keyframes aurora-nav-up{0%{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){html[data-preset="m3-sky"][data-mode] .gkd-sheet-backdrop,html[data-preset="m3-sky"][data-mode] .android-dialog-backdrop,html[data-preset="m3-sky"][data-mode] .announcement-modal-backdrop,html[data-preset="m3-sky"][data-mode] .snapshot-import-backdrop,html[data-preset="m3-sky"][data-mode] .snapshot-local-delete-backdrop,html[data-preset="m3-sky"][data-mode] .gkd-sheet-panel,html[data-preset="m3-sky"][data-mode] .android-dialog,html[data-preset="m3-sky"][data-mode] .announcement-modal-dialog,html[data-preset="m3-sky"][data-mode] .snapshot-import-panel,html[data-preset="m3-sky"][data-mode] .snapshot-local-delete-dialog,html[data-preset="m3-sky"][data-mode] .gkd-selection-bar{animation:none!important}}
+@keyframes aurora-selection-fade{0%{opacity:0}to{opacity:1}}
+@keyframes aurora-panel-slide{0%{opacity:0;transform:translateY(64px)}to{opacity:1;transform:translateY(0)}}
+@keyframes aurora-sheet-fade-only{0%{opacity:0}to{opacity:1}}
+@keyframes workspace-enter{0%{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes workspace-loading-fade{0%{opacity:0}to{opacity:1}}
+@keyframes workspace-loading-rise{0%{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes candidate-sheet-fade{0%{opacity:0}to{opacity:1}}
+@keyframes workspace-fade-only{0%{opacity:0}to{opacity:1}}

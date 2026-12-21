@@ -1,0 +1,194 @@
+.condition-editor {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-card);
+  background: var(--gkd-surface);
+  color: var(--gkd-text);
+}
+
+.condition-editor > header,
+.condition-editor-header-actions,
+.condition-editor-actions,
+.condition-editor-field-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.condition-editor > header > div {
+  display: grid;
+  gap: 3px;
+}
+
+.condition-editor strong {
+  color: var(--gkd-text);
+  font-size: 13px;
+}
+
+.condition-editor span,
+.condition-editor p,
+.condition-editor legend,
+.condition-editor label > span {
+  color: var(--gkd-text-2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.condition-editor button,
+.condition-editor input,
+.condition-editor select {
+  min-height: 34px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.condition-editor button {
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.condition-editor button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.condition-editor button:focus-visible,
+.condition-editor input:focus-visible,
+.condition-editor select:focus-visible {
+  border-color: var(--gkd-border-strong);
+  outline: 2px solid var(--gkd-primary-soft);
+}
+
+.condition-editor input,
+.condition-editor select {
+  box-sizing: border-box;
+  padding: 0 8px;
+}
+
+.condition-editor-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+}
+
+.condition-editor-fields > label,
+.condition-editor-relation > label,
+.condition-editor-node-picker {
+  display: grid;
+  gap: 4px;
+}
+
+.condition-editor-condition {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(72px, auto) minmax(100px, 1fr) auto;
+  gap: 5px;
+  min-width: 0;
+}
+
+.condition-editor-condition input {
+  min-width: 0;
+}
+
+.condition-editor-condition-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 5px;
+}
+
+.condition-editor-variable-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px dashed var(--gkd-border-strong);
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-surface-2);
+}
+
+.condition-editor-variable-bar button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+  background: var(--gkd-surface);
+}
+
+.condition-editor-fastquery-hint {
+  color: var(--gkd-warn) !important;
+}
+
+.condition-editor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.condition-editor-toggle input {
+  min-height: auto;
+}
+
+.condition-editor-relation {
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  border: 1px dashed var(--gkd-border);
+  border-radius: var(--gkd-radius-control);
+}
+
+.condition-editor-validation {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-primary-soft);
+}
+
+.condition-editor-validation strong {
+  color: var(--gkd-success);
+}
+
+.condition-editor-json,
+.condition-editor-advanced {
+  gap: 8px;
+}
+
+.condition-editor pre {
+  max-height: 300px;
+  overflow: auto;
+  margin: 0;
+  padding: 9px;
+  border-radius: var(--gkd-radius-control);
+  background: var(--gkd-code-bg);
+  color: var(--gkd-text);
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .condition-editor-condition {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .condition-editor-condition input {
+    grid-column: 1 / -1;
+  }
+}
+.condition-editor-execution dl { display: grid; gap: 6px; margin: 8px 0; }
+.condition-editor-execution dl > div { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.condition-editor-execution dd { margin: 0; overflow-wrap: anywhere; }

@@ -1,0 +1,87 @@
+plugins {
+    id "com.android.application"
+}
+
+// versionName 来源：仓库根目录 package.json；本源码包保留定制版版本号。
+def appVersionName = "0.2.7"
+def appVersionCode = 207
+try {
+    def packageJson = new groovy.json.JsonSlurper().parseText(file("../../package.json").text)
+    if (packageJson.version instanceof String && packageJson.version) {
+        appVersionName = packageJson.version
+    }
+    def parts = appVersionName.split("\\.")
+    if (parts.length >= 3 && parts.every { it ==~ /[0-9]+/ }) {
+        appVersionCode = parts[0].toInteger() * 10000 + parts[1].toInteger() * 100 + parts[2].toInteger()
+    }
+} catch (Exception ignored) {
+    // package.json 读不到时使用默认值
+}
+
+android {
+    namespace "com.gkdrulebuilder.android"
+    compileSdk 35
+
+    defaultConfig {
+        // 定制包名：与官方 com.gkdrulebuilder.android、GKD li.songe.gkd 不同，可共存安装。
+        applicationId "com.gkdstudio.rulestudio72"
+        minSdk 23
+        targetSdk 35
+        versionCode 302
+        versionName "0.2.9"
+        manifestPlaceholders = [appLabel: "@string/app_name"]
+    }
+
+    // 发布签名由环境变量或 CI Secrets 提供，源码仓库不保存 keystore 与密码。
+    // 本地未配置签名时，assembleRelease 会产出未签名包；debug 使用 Android 默认调试签名。
+    def releaseStoreFile = file(System.getenv("GKD_KEYSTORE_FILE") ?: "../keys/gkd-studio-release.jks")
+    def releaseStorePassword = System.getenv("GKD_STORE_PASSWORD")
+    def releaseKeyPassword = System.getenv("GKD_KEY_PASSWORD")
+    def releaseKeyAlias = System.getenv("GKD_KEY_ALIAS") ?: "gkdstudio"
+    def hasReleaseSigning = releaseStoreFile.exists()
+            && releaseStorePassword
+            && releaseKeyPassword
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+        }
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.getByName("release")
+            }
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+        uiPreview {
+            initWith debug
+            applicationIdSuffix ".uipreview"
+            versionNameSuffix "-ui-preview"
+            manifestPlaceholders = [appLabel: "GKD规则工作室 Preview"]
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}

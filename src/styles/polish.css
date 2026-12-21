@@ -1,0 +1,409 @@
+/* ==========================================================================
+   GKD Rule Studio — 统一细节精修层
+   只消费 --gkd-* 语义 Token，不写死某套主题的色值。
+   目标：稳定 4pt 节奏、清晰文字层级、克制阴影、统一触控尺寸与按压反馈。
+   ========================================================================== */
+
+:root {
+  --gkd-duration-fast: 120ms;
+  --gkd-duration-base: 180ms;
+  --gkd-shadow-press: 0 1px 2px rgba(20, 16, 48, 0.08);
+}
+
+/* ---- 基础排版与可读性 ---- */
+.android-shell {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  line-height: 1.5;
+}
+
+.android-shell ::selection {
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-on-primary-soft);
+}
+
+.android-shell button,
+.android-shell [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gkd-topbar-title {
+  letter-spacing: -0.02em !important;
+  font-weight: 700 !important;
+}
+
+.android-section-title {
+  gap: 4px;
+}
+
+.android-section-title h2,
+.gkd-chooser-head h2 {
+  letter-spacing: -0.012em;
+  font-weight: 680;
+  line-height: 1.3;
+}
+
+.android-section-title span,
+.android-note,
+.gkd-muted {
+  line-height: 1.55;
+}
+
+.snapshot-import-card-hint {
+  margin: 0;
+  font-size: calc(12.5px * var(--gkd-font-scale, 1));
+  line-height: 1.65;
+  color: var(--gkd-muted);
+}
+
+/* ---- 顶栏：保持第九版双行结构，只把细节做稳 ---- */
+.android-header {
+  padding: 10px 14px !important;
+  gap: 10px 8px !important;
+  border-radius: 24px !important;
+}
+
+.android-title-row {
+  gap: 10px;
+}
+
+.android-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  font-size: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 10px rgba(44, 32, 118, 0.16);
+}
+
+.gkd-guide-button {
+  position: relative;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.gkd-guide-button::after {
+  content: "";
+  position: absolute;
+  inset: -3px -2px;
+}
+
+.announcement-header-button {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 13px;
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  border: 1px solid var(--gkd-border);
+  transition:
+    background-color var(--gkd-duration-fast) var(--gkd-ease),
+    color var(--gkd-duration-fast) var(--gkd-ease),
+    transform var(--gkd-duration-fast) var(--gkd-ease);
+}
+
+.announcement-header-button::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+
+.announcement-header-button:active {
+  transform: scale(0.94);
+  background: var(--gkd-primary-soft);
+  color: var(--gkd-primary);
+}
+
+.gkd-conn-pill {
+  position: relative;
+  height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 550;
+  line-height: 1;
+  border: 1px solid var(--gkd-border);
+  background: var(--gkd-surface-2);
+}
+
+/* 视觉上是紧凑状态胶囊，命中区扩到 46px，不改动顶栏两行布局。 */
+.gkd-conn-pill::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.gkd-conn-pill.connected {
+  color: var(--gkd-success);
+  background: var(--gkd-success-soft);
+  border-color: transparent;
+}
+
+.gkd-conn-pill.disconnected {
+  color: var(--gkd-muted);
+}
+
+/* ---- 卡片：克制描边与柔和阴影，避免厚重浮起感 ---- */
+.android-card,
+.gkd-connect-strip-card,
+.android-snapshot-chooser {
+  border-radius: var(--gkd-radius-card, 24px);
+  transition:
+    border-color var(--gkd-duration-base) var(--gkd-ease),
+    box-shadow var(--gkd-duration-base) var(--gkd-ease);
+}
+
+html[data-preset="m3-sky"][data-mode] .android-card,
+html[data-preset="m3-sky"][data-mode] .gkd-connect-strip-card,
+html[data-preset="m3-sky"][data-mode] .android-snapshot-chooser {
+  box-shadow:
+    0 1px 2px rgba(34, 27, 78, 0.035),
+    0 10px 26px rgba(72, 56, 138, 0.065);
+}
+
+.android-card:focus-within {
+  border-color: var(--gkd-border-strong);
+}
+
+/* ---- 按钮：统一 44px 触控高度与按压反馈，保留胶囊语义 ---- */
+.android-button {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: calc(14px * var(--gkd-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition:
+    transform var(--gkd-duration-fast) var(--gkd-ease),
+    box-shadow var(--gkd-duration-fast) var(--gkd-ease),
+    background-color var(--gkd-duration-fast) var(--gkd-ease),
+    border-color var(--gkd-duration-fast) var(--gkd-ease);
+}
+
+.android-button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+.android-button:focus-visible,
+.android-icon-button:focus-visible,
+.gkd-guide-button:focus-visible,
+.announcement-header-button:focus-visible,
+.gkd-nav-item:focus-visible,
+.gkd-settings-row:focus-visible {
+  outline: 3px solid var(--gkd-primary-soft);
+  outline-offset: 2px;
+}
+
+.android-button.android-button-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 14px rgba(11, 87, 208, 0.16);
+}
+
+/* 极光主按钮沿用原蓝色，不额外叠加紫色渐变，避免塑料感 */
+html[data-preset="m3-sky"] .android-button.android-button-primary {
+  background: var(--gkd-primary) !important;
+  color: var(--gkd-on-primary) !important;
+  border-color: transparent !important;
+}
+
+/* ---- 输入框：统一高度、描边与焦点环 ---- */
+.android-input,
+.gkd-field-label {
+  font-size: calc(13px * var(--gkd-font-scale, 1));
+}
+
+.android-input {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px !important;
+}
+
+.android-input:focus {
+  border-color: var(--gkd-primary) !important;
+  outline: 3px solid var(--gkd-primary-soft);
+  outline-offset: 0;
+}
+
+/* ---- 四个主页面的节奏 ---- */
+.android-home,
+.gkd-settings-view {
+  gap: 14px;
+}
+
+.gkd-settings-view {
+  padding-bottom: 18px;
+}
+
+.gkd-settings-group-label {
+  padding: 10px 4px 2px;
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  color: var(--gkd-primary);
+}
+
+.android-card.gkd-settings-card {
+  border-radius: 24px;
+}
+
+.gkd-settings-row {
+  min-height: 66px;
+  padding: 14px 16px;
+  gap: 12px;
+  transition: background-color var(--gkd-duration-fast) var(--gkd-ease);
+}
+
+.gkd-settings-row:active {
+  background: var(--gkd-surface-2);
+}
+
+.gkd-settings-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+
+.gkd-settings-body {
+  gap: 3px;
+}
+
+.gkd-settings-body strong {
+  font-size: calc(14px * var(--gkd-font-scale, 1));
+  font-weight: 620;
+  letter-spacing: -0.005em;
+}
+
+.gkd-settings-body small {
+  font-size: calc(12px * var(--gkd-font-scale, 1));
+  line-height: 1.45;
+}
+
+.gkd-settings-arrow {
+  opacity: 0.68;
+  transition:
+    transform var(--gkd-duration-fast) var(--gkd-ease),
+    opacity var(--gkd-duration-fast) var(--gkd-ease);
+}
+
+/* 测试页标题层级：比主顶栏低一级，但明显高于统计与空状态正文 */
+.gkd-tests-embedded-head {
+  gap: 6px;
+  padding: 4px 2px 6px;
+}
+
+.gkd-tests-embedded-head h2 {
+  font-size: calc(18px * var(--gkd-font-scale, 1));
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.gkd-tests-embedded-head span {
+  font-size: calc(12.5px * var(--gkd-font-scale, 1));
+  line-height: 1.5;
+}
+
+.gkd-settings-row:hover .gkd-settings-arrow {
+  transform: translateX(2px);
+  opacity: 1;
+}
+
+/* 空状态：去掉生硬的虚线大框，使用更安静的表面与留白 */
+.android-empty,
+.gkd-tests-empty,
+.gkd-library-empty {
+  border-radius: 22px;
+  border: 1px dashed var(--gkd-border-strong);
+  background: var(--gkd-surface-2);
+  color: var(--gkd-text-2);
+  line-height: 1.6;
+}
+
+.gkd-tests-empty {
+  min-height: 200px;
+  padding: 28px 20px;
+  gap: 10px;
+}
+
+.gkd-tests-empty strong {
+  font-size: calc(15px * var(--gkd-font-scale, 1));
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+.gkd-tests-empty span {
+  max-width: 280px;
+  font-size: calc(12.5px * var(--gkd-font-scale, 1));
+  line-height: 1.6;
+}
+
+.gkd-tests-empty svg {
+  width: 26px;
+  height: 26px;
+  opacity: 0.72;
+}
+
+/* ---- 底栏：实底 + 轻阴影，避免页面文字从底栏透出来 ---- */
+html[data-preset="m3-sky"][data-mode="light"] {
+  --gkd-muted: #5f5c78;
+  --gkd-nav-bg: #fbf9ff;
+}
+
+html[data-preset="m3-sky"][data-mode="dark"] {
+  --gkd-nav-bg: #120f24;
+}
+
+.gkd-bottom-nav {
+  height: 72px;
+  padding: 7px 12px;
+  border-radius: 26px;
+  border: 1px solid var(--gkd-border);
+  background: var(--gkd-nav-bg) !important;
+  box-shadow:
+    0 1px 2px rgba(32, 22, 80, 0.05),
+    0 14px 34px rgba(40, 26, 96, 0.14);
+}
+
+html[data-preset="m3-sky"] .gkd-nav-item.active .gkd-nav-pill {
+  box-shadow: 0 6px 14px rgba(92, 76, 220, 0.24);
+}
+
+.gkd-nav-item {
+  min-height: 56px;
+}
+
+.gkd-nav-item:active .gkd-nav-pill {
+  transform: scale(0.94);
+}
+
+.gkd-nav-pill {
+  transition:
+    transform var(--gkd-duration-fast) var(--gkd-ease),
+    background-color var(--gkd-duration-fast) var(--gkd-ease),
+    color var(--gkd-duration-fast) var(--gkd-ease);
+}
+
+/* 极光浅色主题：提升 placeholder 与次级文字对比度 */
+html[data-preset="m3-sky"][data-mode="light"] input::placeholder,
+html[data-preset="m3-sky"][data-mode="light"] textarea::placeholder {
+  color: #6c6885 !important;
+  opacity: 1;
+}
+
+/* ---- 系统减弱动态效果时，尊重系统设置 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .android-shell *,
+  .android-shell *::before,
+  .android-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

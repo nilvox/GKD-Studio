@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主窗口主题：不依赖厂商默认主题，避免启动预览/系统控件带出黄色等 OEM 强调色。 -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/launch_brand_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/launch_brand_bg</item>
+        <item name="android:colorAccent">@color/launch_brand_accent</item>
+    </style>
+
+    <!-- 冷启动首帧：品牌底 + 应用图标，直到 WebView 按已保存主题接管窗口。 -->
+    <style name="AppTheme.Launch" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/launch_screen</item>
+    </style>
+</resources>
