@@ -396,6 +396,11 @@ html[data-preset="m3-sky"][data-mode="light"] textarea::placeholder {
   opacity: 1;
 }
 
+/* ---- 顶栏卡片内部上方留白：对齐第九版的呼吸感，不把整页往下推 ---- */
+.android-header {
+  padding-top: 60px !important;
+}
+
 /* ---- 系统减弱动态效果时，尊重系统设置 ---- */
 @media (prefers-reduced-motion: reduce) {
   .android-shell *,
