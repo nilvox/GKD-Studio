@@ -146,11 +146,11 @@ describe("buildManifestUrls", () => {
   it("直连后依次包含全部国内镜像", () => {
     const urls = buildManifestUrls();
     expect(urls).toHaveLength(4);
-    expect(urls[0]).toBe("https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json");
+    expect(urls[0]).toBe("https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json");
     expect(urls.slice(1)).toEqual([
-      "https://ghproxy.net/https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json",
-      "https://gh-proxy.com/https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json",
-      "https://ghfast.top/https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json",
+      "https://ghproxy.net/https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json",
+      "https://gh-proxy.com/https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json",
+      "https://ghfast.top/https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json",
     ]);
   });
 });

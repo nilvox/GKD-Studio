@@ -1438,7 +1438,7 @@ class FeedbackServiceTest(unittest.IsolatedAsyncioTestCase):
             type="update",
             versionName="0.2.2",
             versionCode="202",
-            apkUrl="https://github.com/1414230610/GKD-Studio/releases/download/v0.2.2/app-release.apk",
+            apkUrl="https://github.com/nilvox/GKD-Studio/releases/download/v0.2.2/app-release.apk",
             sha256=checksum,
         )
         self.assertEqual(published.status, 200)

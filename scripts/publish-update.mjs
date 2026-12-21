@@ -13,7 +13,7 @@
  *   --forced                标记为强制更新(默认可选)
  *   --output <path>         输出 update.json 的路径(默认 stdout)
  *   --apk-name <name>       覆盖 APK 在清单中的文件名(默认取 APK 路径的文件名)
- *   --repo <owner/repo>     目标 GitHub 仓库(默认 1414230610/GKD-Studio,
+ *   --repo <owner/repo>     目标 GitHub 仓库(默认 nilvox/GKD-Studio,
  *                           也可用环境变量 GKD_RELEASE_REPO)
  *   --version <ver>         覆盖版本号(默认从 package.json 读取)
  *
@@ -37,7 +37,7 @@ if (args.length === 0 || args[0] === "--help") {
   --forced            标记为强制更新
   --output <path>     输出路径(默认 stdout)
   --apk-name <name>   覆盖 APK 文件名(默认取 APK 路径的文件名)
-  --repo <owner/repo> 目标 GitHub 仓库(默认 1414230610/GKD-Studio)
+  --repo <owner/repo> 目标 GitHub 仓库(默认 nilvox/GKD-Studio)
   --version <ver>     覆盖版本号(默认从 package.json 读取)
 `);
   process.exit(0);
@@ -49,7 +49,7 @@ let output = null;
 let versionOverride = null;
 let versionCodeOverride = null;
 let apkNameOverride = null;
-let repo = process.env.GKD_RELEASE_REPO || "1414230610/GKD-Studio";
+let repo = process.env.GKD_RELEASE_REPO || "nilvox/GKD-Studio";
 let forced = false;
 const notes = [];
 

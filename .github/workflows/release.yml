@@ -95,7 +95,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           VERSION_CODE=$(grep -E '^\s*versionCode\s+' android/app/build.gradle | awk '{print $2}')
           node scripts/publish-update.mjs "GKD-Studio-${VERSION}.apk" \
-            --repo 1414230610/GKD-Studio \
+            --repo nilvox/GKD-Studio \
             --apk-name "GKD-Studio-${VERSION}.apk" \
             --version "$VERSION" \
             --version-code "$VERSION_CODE" \

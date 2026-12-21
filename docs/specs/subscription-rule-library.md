@@ -2,7 +2,7 @@
 
 日期：2026-10-13。状态：本地代码已实现；184 个项目测试和 19 项浏览器流程检查通过，真实 GKD 设备验收待补。
 
-GitHub 规格与进度入口：[#3](https://github.com/1414230610/GKD-Studio/issues/3)。
+GitHub 规格与进度入口：[#3](https://github.com/nilvox/GKD-Studio/issues/3)。
 
 ## 目标与典型流程
 
@@ -105,9 +105,9 @@ GitHub 规格与进度入口：[#3](https://github.com/1414230610/GKD-Studio/iss
 
 ## 实施 ticket
 
-1. [T1／#4：订阅来源、完整 JSON5 解析与本地缓存](https://github.com/1414230610/GKD-Studio/issues/4)。
-2. [T2／#5：独立搜索入口、来源分组与完整规则组复制](https://github.com/1414230610/GKD-Studio/issues/5)。依赖 T1。
-3. [T3／#6：无快照的规则组逐组测试](https://github.com/1414230610/GKD-Studio/issues/6)。依赖 T1、T2。
-4. [T4／#7：无测试门槛的单组导入与固定副本记录](https://github.com/1414230610/GKD-Studio/issues/7)。依赖 T1、T2。
+1. [T1／#4：订阅来源、完整 JSON5 解析与本地缓存](https://github.com/nilvox/GKD-Studio/issues/4)。
+2. [T2／#5：独立搜索入口、来源分组与完整规则组复制](https://github.com/nilvox/GKD-Studio/issues/5)。依赖 T1。
+3. [T3／#6：无快照的规则组逐组测试](https://github.com/nilvox/GKD-Studio/issues/6)。依赖 T1、T2。
+4. [T4／#7：无测试门槛的单组导入与固定副本记录](https://github.com/nilvox/GKD-Studio/issues/7)。依赖 T1、T2。
 
 T2 完成后搜索与复制即可单独验收；T3、T4 接入同一个已验证的完整规则组输出。应用总体验收包含全部四张 ticket。

@@ -1,8 +1,8 @@
 # T4：无测试门槛的单组导入与固定副本记录
 
-关联规格：[#3](https://github.com/1414230610/GKD-Studio/issues/3)。依赖 [T1／#4](https://github.com/1414230610/GKD-Studio/issues/4)、[T2／#5](https://github.com/1414230610/GKD-Studio/issues/5)；无需等待 T3 的测试状态。对应 S5。
+关联规格：[#3](https://github.com/nilvox/GKD-Studio/issues/3)。依赖 [T1／#4](https://github.com/nilvox/GKD-Studio/issues/4)、[T2／#5](https://github.com/nilvox/GKD-Studio/issues/5)；无需等待 T3 的测试状态。对应 S5。
 
-GitHub ticket：[#7](https://github.com/1414230610/GKD-Studio/issues/7)。实施状态以 GitHub Issue 为准。
+GitHub ticket：[#7](https://github.com/nilvox/GKD-Studio/issues/7)。实施状态以 GitHub Issue 为准。
 
 Blocked by: #4, #5
 

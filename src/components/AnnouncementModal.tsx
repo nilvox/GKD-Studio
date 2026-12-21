@@ -48,7 +48,7 @@ export default function AnnouncementModal({
   const isUpdate = announcement.type === "update";
   const isRepoUpdateAction = Boolean(
     announcement.actionUrl &&
-      /github\.com\/1414230610\/GKD-Studio\/releases/i.test(announcement.actionUrl),
+      /github\.com\/nilvox\/GKD-Studio\/releases/i.test(announcement.actionUrl),
   );
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);

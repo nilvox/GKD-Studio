@@ -1,8 +1,8 @@
 # T2：独立应用搜索与完整规则组复制
 
-关联规格：[#3](https://github.com/1414230610/GKD-Studio/issues/3)。依赖 [T1／#4](https://github.com/1414230610/GKD-Studio/issues/4)。对应 S1 的界面、S2、S3。
+关联规格：[#3](https://github.com/nilvox/GKD-Studio/issues/3)。依赖 [T1／#4](https://github.com/nilvox/GKD-Studio/issues/4)。对应 S1 的界面、S2、S3。
 
-GitHub ticket：[#5](https://github.com/1414230610/GKD-Studio/issues/5)。实施状态以 GitHub Issue 为准。
+GitHub ticket：[#5](https://github.com/nilvox/GKD-Studio/issues/5)。实施状态以 GitHub Issue 为准。
 
 Blocked by: #4
 

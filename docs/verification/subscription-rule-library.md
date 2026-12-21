@@ -1,6 +1,6 @@
 # 订阅规则库实现与验证记录
 
-日期：2026-10-13。规格：[Spec #3](https://github.com/1414230610/GKD-Studio/issues/3)。工作分支：`codex/subscription-rule-library`。
+日期：2026-10-13。规格：[Spec #3](https://github.com/nilvox/GKD-Studio/issues/3)。工作分支：`codex/subscription-rule-library`。
 
 ## 已实现
 

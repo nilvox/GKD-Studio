@@ -58,4 +58,4 @@
 
 ## 四、发版更新日志致谢清单
 
-- **致谢 GitHub Issue #14 贡献者 [`@1414230610`](https://github.com/1414230610/GKD-Studio/issues/14)**：提前在国产 ROM 真机上验证并分享了 Android WebView `prefers-color-scheme` 不跟随系统的实际问题，启发本次改版采用原生 `Configuration.UI_MODE_NIGHT` 检测 + `uiMode` 运行期推送与 `SharedPreferences` 防闪屏方案，同时参考了其分组设置页、全部候选筛选抽屉与 GKD 支持能力速查思路；并为其后续独立 PR 预留了快照多选浮层扩展插槽与显式 `SharedPreferences` 主题键值接口。
+- **致谢 GitHub Issue #14 贡献者 [`@nilvox`](https://github.com/nilvox/GKD-Studio/issues/14)**：提前在国产 ROM 真机上验证并分享了 Android WebView `prefers-color-scheme` 不跟随系统的实际问题，启发本次改版采用原生 `Configuration.UI_MODE_NIGHT` 检测 + `uiMode` 运行期推送与 `SharedPreferences` 防闪屏方案，同时参考了其分组设置页、全部候选筛选抽屉与 GKD 支持能力速查思路；并为其后续独立 PR 预留了快照多选浮层扩展插槽与显式 `SharedPreferences` 主题键值接口。

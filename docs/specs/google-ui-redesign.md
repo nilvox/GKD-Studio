@@ -84,7 +84,7 @@ export interface AppearanceState {
 
 ### 2. Android 原生暗色检测、多预设系统栏桥接与单源 Insets
 
-- 遵循 [ADR-0002](../adr/0002-native-android-theme-and-insets-bridge.md)（并致谢 Issue #14 贡献者 `1414230610` 提前验证国产 ROM WebView `prefers-color-scheme` 失效问题）：
+- 遵循 [ADR-0002](../adr/0002-native-android-theme-and-insets-bridge.md)（并致谢 Issue #14 贡献者 `nilvox` 提前验证国产 ROM WebView `prefers-color-scheme` 失效问题）：
   - **扩展 `GkdAndroidBridge` 契约**（前端调用时必须始终以注入对象 `window.GkdAndroidBridge` 作为 `this` 接收者，不可解构函数引用）：
 
 ```ts
@@ -158,5 +158,5 @@ interface GkdThemeAndroidBridge {
 ## 补充说明
 
 - 本 Spec 严格使用 [CONTEXT.md](../../CONTEXT.md) 领域术语（视觉预设、明暗模式、动态壁纸色、快照、节点、截图、选点、候选、策略、首选、选择器、验证、规则、规则组、场景、流程、步骤、订阅），避免混用「皮肤」「深色主题」「系统颜色」等易歧义词汇。
-- 落地后的版本更新日志与发版说明中，需明确致谢 GitHub Issue #14 贡献者 `1414230610` 提前验证并分享了 Android OEM WebView `prefers-color-scheme` 失效问题与原生 `UI_MODE_NIGHT` 检测思路。
+- 落地后的版本更新日志与发版说明中，需明确致谢 GitHub Issue #14 贡献者 `nilvox` 提前验证并分享了 Android OEM WebView `prefers-color-scheme` 失效问题与原生 `UI_MODE_NIGHT` 检测思路。
 - 实施拆解建议采用 `/to-tickets` 沿「原生桥 + Token 底座并行 → 导航壳层 → 工作区与设置并行 → 7 子模块样式收缩清理 → 双模式实景与 APK 验收」顺序推进，确保每张 ticket 完成后 CI 均保持绿色。

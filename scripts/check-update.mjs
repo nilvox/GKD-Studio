@@ -12,7 +12,7 @@
  */
 
 const repo =
-  process.argv[2] || process.env.GKD_RELEASE_REPO || "1414230610/GKD-Studio";
+  process.argv[2] || process.env.GKD_RELEASE_REPO || "nilvox/GKD-Studio";
 const manifestUrl = `https://github.com/${repo}/releases/latest/download/update.json`;
 const TIMEOUT_MS = 20000;
 

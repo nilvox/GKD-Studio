@@ -43,9 +43,9 @@ export const ANNOUNCEMENT_DEFAULT_TIMEOUT_MS = 2500;
 
 /** 默认公告拉取地址（主站及备用源）。 */
 export const DEFAULT_ANNOUNCEMENT_ENDPOINTS = [
-  "https://raw.githubusercontent.com/1414230610/GKD-Studio/main/announcement.json",
-  "https://ghproxy.net/https://raw.githubusercontent.com/1414230610/GKD-Studio/main/announcement.json",
-  "https://ghfast.top/https://raw.githubusercontent.com/1414230610/GKD-Studio/main/announcement.json",
+  "https://raw.githubusercontent.com/nilvox/GKD-Studio/main/announcement.json",
+  "https://ghproxy.net/https://raw.githubusercontent.com/nilvox/GKD-Studio/main/announcement.json",
+  "https://ghfast.top/https://raw.githubusercontent.com/nilvox/GKD-Studio/main/announcement.json",
 ] as const;
 
 /** 读取本地存储的已读公告 ID。 */

@@ -6,7 +6,7 @@
 
 /** 固定检查地址:永远指向最新 Release 的 update.json。 */
 export const UPDATE_MANIFEST_URL =
-  "https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json";
+  "https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json";
 
 /** 版本清单/权限等轻量桥请求的超时(毫秒);APK 下载不限时。 */
 export const UPDATE_CHECK_TIMEOUT_MS = 15000;

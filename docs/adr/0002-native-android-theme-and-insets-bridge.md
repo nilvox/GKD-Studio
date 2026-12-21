@@ -4,7 +4,7 @@ status: accepted
 
 # Android 原生暗色检测、多预设系统栏桥接与单源 Insets 约定
 
-部分国产 Android ROM 机型上的 WebView 中，CSS `@media (prefers-color-scheme: dark)` 不会可靠跟随系统深色模式（感谢 Issue #14 贡献者 `1414230610` 提前踩坑验证）；同时多套 Google 视觉预设拥有各自的表面底色与浅/深状态栏图标对比需求，且 `MainActivity.java` 已在原生 `rootContainer` 消费系统栏与挖孔屏 insets。我们决定将系统暗色检测、运行期变更推送、系统栏着色、动态壁纸取色与安全区 insets 统一收口到 Android 原生壳与扩展后的 `GkdAndroidBridge`。
+部分国产 Android ROM 机型上的 WebView 中，CSS `@media (prefers-color-scheme: dark)` 不会可靠跟随系统深色模式（感谢 Issue #14 贡献者 `nilvox` 提前踩坑验证）；同时多套 Google 视觉预设拥有各自的表面底色与浅/深状态栏图标对比需求，且 `MainActivity.java` 已在原生 `rootContainer` 消费系统栏与挖孔屏 insets。我们决定将系统暗色检测、运行期变更推送、系统栏着色、动态壁纸取色与安全区 insets 统一收口到 Android 原生壳与扩展后的 `GkdAndroidBridge`。
 
 ## Considered Options
 

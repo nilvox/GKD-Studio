@@ -1,8 +1,8 @@
 # T1：订阅来源、完整 JSON5 解析与本地缓存
 
-关联规格：[#3](https://github.com/1414230610/GKD-Studio/issues/3)。对应 S1、S3 的输入与完整性约束。
+关联规格：[#3](https://github.com/nilvox/GKD-Studio/issues/3)。对应 S1、S3 的输入与完整性约束。
 
-GitHub ticket：[#4](https://github.com/1414230610/GKD-Studio/issues/4)。实施状态以 GitHub Issue 为准。
+GitHub ticket：[#4](https://github.com/nilvox/GKD-Studio/issues/4)。实施状态以 GitHub Issue 为准。
 
 ## 交付结果
 

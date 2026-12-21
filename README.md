@@ -3,9 +3,9 @@
 > 可视化制作、测试并导入 GKD 规则的 Android 工具。  
 > 当前版本：**v0.2.9** · 应用包名：`com.gkdstudio.rulestudio72` · 最低支持 Android 7.0（API 23）
 
-[![Version](https://img.shields.io/badge/version-v0.2.9-4f6bff?style=flat-square)](https://github.com/1414230610/GKD-Studio/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.9-4f6bff?style=flat-square)](https://github.com/nilvox/GKD-Studio/releases)
 [![License](https://img.shields.io/badge/license-SATA--2.0-22a06b?style=flat-square)](LICENSE)
-[![Build](https://img.shields.io/github/actions/workflow/status/1414230610/GKD-Studio/release.yml?style=flat-square&label=build)](https://github.com/1414230610/GKD-Studio/actions)
+[![Build](https://img.shields.io/github/actions/workflow/status/nilvox/GKD-Studio/release.yml?style=flat-square&label=build)](https://github.com/nilvox/GKD-Studio/actions)
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## 支持这个项目
 
-如果这个工具帮到了你，欢迎 **[去 GitHub 点个 Star](https://github.com/1414230610/GKD-Studio)**。
+如果这个工具帮到了你，欢迎 **[去 GitHub 点个 Star](https://github.com/nilvox/GKD-Studio)**。
 Star 是对维护者最直接的支持，也能让更多需要制作 GKD 规则的用户看到这个项目。
 
 App 内同样提供「支持项目」入口，点击后会直接调用系统浏览器打开本仓库，不会在 App 内部网页里卡住。
@@ -104,7 +104,7 @@ App 内同样提供「支持项目」入口，点击后会直接调用系统浏�
    - **[GKD 官方下载页（GitHub Releases）](https://github.com/gkd-kit/gkd/releases)**
 2. 打开 GKD，完成它的基础授权和启用。
 3. 下载本软件的 APK，并安装到同一个手机：
-   - 最新版下载页：**[本仓库下载地址](https://github.com/1414230610/GKD-Studio/releases)**
+   - 最新版下载页：**[本仓库下载地址](https://github.com/nilvox/GKD-Studio/releases)**
    - APK 文件名：`GKD-Studio-0.2.9.apk`
 4. 打开「GKD 规则工作室」。
 
@@ -286,9 +286,9 @@ API Key 只保存在本机应用数据里，用于请求你自己填写的模型
 
 ### 5. 检查更新失败怎么办？
 
-软件会优先访问 **[本仓库更新清单地址](https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json)**。
+软件会优先访问 **[本仓库更新清单地址](https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json)**。
 
-如果 GitHub 直连较慢，软件会自动尝试配置好的国内镜像地址。也可以直接打开 **[本仓库下载地址](https://github.com/1414230610/GKD-Studio/releases)** 手动下载 APK。
+如果 GitHub 直连较慢，软件会自动尝试配置好的国内镜像地址。也可以直接打开 **[本仓库下载地址](https://github.com/nilvox/GKD-Studio/releases)** 手动下载 APK。
 
 ### 6. 安装时提示签名不一致怎么办？
 
@@ -305,13 +305,13 @@ API Key 只保存在本机应用数据里，用于请求你自己填写的模型
 
 ## 仓库与版本说明
 
-- 主仓库：**[本仓库 GitHub 主页](https://github.com/1414230610/GKD-Studio)**
-- 最新下载：**[本仓库最新版下载页](https://github.com/1414230610/GKD-Studio/releases/latest)**
+- 主仓库：**[本仓库 GitHub 主页](https://github.com/nilvox/GKD-Studio)**
+- 最新下载：**[本仓库最新版下载页](https://github.com/nilvox/GKD-Studio/releases/latest)**
 - 版本号：`0.2.9`
 - Android versionCode：`302`
 - 应用包名：`com.gkdstudio.rulestudio72`
-- 更新清单固定地址：`https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json`
-- 公告地址：`https://raw.githubusercontent.com/1414230610/GKD-Studio/main/announcement.json`
+- 更新清单固定地址：`https://github.com/nilvox/GKD-Studio/releases/latest/download/update.json`
+- 公告地址：`https://raw.githubusercontent.com/nilvox/GKD-Studio/main/announcement.json`
 
 每个版本都会通过 GitHub Actions 自动构建，并在 GitHub Releases 中发布以下文件：
 
