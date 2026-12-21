@@ -93,6 +93,8 @@
 ### 第一步：安装 GKD 和本软件
 
 1. 先在手机上安装官方 GKD（包名 `li.songe.gkd`），版本需要 **1.13.0 或更高**。
+   - GKD 官方仓库（官方仓库）：**[gkd-kit/gkd](https://github.com/gkd-kit/gkd)**
+   - GKD 官方 GitHub 发布页（下载 APK）：**[gkd-kit/gkd Releases](https://github.com/gkd-kit/gkd/releases)**
 2. 打开 GKD，完成它的基础授权和启用。
 3. 下载本软件的 APK，并安装到同一个手机：
    - 最新版下载页：[GitHub Releases](https://github.com/1414230610/GKD-Studio/releases)
@@ -287,7 +289,7 @@ https://github.com/1414230610/GKD-Studio/releases/latest/download/update.json
 
 ### 6. 安装时提示签名不一致怎么办？
 
-本版本沿用本次发布的签名证书。如果你手机上装的是旧的自定义版且签名不同，需要先备份规则与本地数据，再卸载旧版后安装新版。后续从本项目 Releases 下载的版本可以直接覆盖更新。
+如果你之前安装的是其他来源的 GKD 规则工作室，而签名与本项目不同，系统会拒绝覆盖安装。请先备份本地规则，再卸载旧版本，最后安装本项目的 APK。之后从本项目 Releases 下载的版本都可以直接覆盖更新。
 
 ### 7. 规则导入 GKD 失败怎么办？
 
