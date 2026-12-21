@@ -86,7 +86,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
-          /opt/android-sdk/build-tools/35.0.0/apksigner verify --print-certs "$APK"
+          ${ANDROID_HOME}/build-tools/35.0.0/apksigner verify --print-certs "$APK"
           cp "$APK" "GKD-Studio-${VERSION}.apk"
           ls -lh "GKD-Studio-${VERSION}.apk"
 
