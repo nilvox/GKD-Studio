@@ -6,6 +6,7 @@ import {
   getStoredLastReadId,
   hasUnreadAnnouncement,
   parseTextWithLinks,
+  resolveAnnouncementActionTarget,
   setCachedAnnouncement,
   setStoredLastReadId,
   shouldShowAnnouncement,
@@ -186,6 +187,33 @@ describe("announcement module", () => {
 
       const res = await fetchAnnouncement({ endpoints: ["https://test.com/fail"] });
       expect(res).toEqual(cached);
+    });
+  });
+
+  describe("resolveAnnouncementActionTarget", () => {
+    it("routes every update and Releases action to the in-app updater", () => {
+      expect(
+        resolveAnnouncementActionTarget({
+          type: "update",
+          actionUrl: "https://example.com/releases/latest",
+        }),
+      ).toBe("internal-update");
+      expect(
+        resolveAnnouncementActionTarget({
+          type: "notice",
+          actionUrl: "https://github.com/nilvox/GKD-Studio/releases/tag/v0.2.9",
+        }),
+      ).toBe("internal-update");
+    });
+
+    it("keeps ordinary detail links external and handles missing URLs", () => {
+      expect(
+        resolveAnnouncementActionTarget({
+          type: "notice",
+          actionUrl: "https://example.com/tutorial",
+        }),
+      ).toBe("external-link");
+      expect(resolveAnnouncementActionTarget({ type: "notice" })).toBe("none");
     });
   });
 });

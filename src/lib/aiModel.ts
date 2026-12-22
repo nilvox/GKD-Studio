@@ -12,6 +12,8 @@ import type {
   GkdSwipeArg,
   RuleDraft,
 } from "../types/ruleDraft";
+import type { AiFeedbackResult } from "../types/aiFeedback";
+export type { AiFeedbackResult } from "../types/aiFeedback";
 import { enhancedFetch } from "./networkExtension";
 import {
   classifyAuthoringFeedback,
@@ -38,6 +40,16 @@ import { redactSecrets } from "./secretRedaction";
 
 export type AiMode = "single" | "flow";
 
+export type AiProtocol = "openai" | "anthropic";
+
+export const AI_PROTOCOL_OPTIONS: ReadonlyArray<{
+  value: AiProtocol;
+  label: string;
+}> = [
+  { value: "openai", label: "OpenAI 兼容（/chat/completions）" },
+  { value: "anthropic", label: "Anthropic 原生（/messages）" },
+];
+
 /** 思考档位：none 跟随服务端不主动发送，off 显式关闭，其余为强度。 */
 export type AiThinkingLevel = "none" | "off" | "low" | "medium" | "high";
 
@@ -57,22 +69,17 @@ export type AiMaxTokensField =
   | "max_tokens"
   | "max_completion_tokens";
 
-export type AiFeedbackResult =
-  | "success"
-  | "not-triggered"
-  | "triggered-no-close"
-  | "mistouch"
-  | "swipe-no-effect"
-  | "swipe-wrong-direction"
-  | "swipe-loop"
-  | "swipe-mistouch"
-  | "other";
-
 export interface AiModelConfig {
+  /** 请求协议：默认 OpenAI 兼容；Anthropic 使用原生 /messages。 */
+  protocol?: AiProtocol;
   baseURL: string;
   apiKey: string;
   model: string;
   temperature: number;
+  /** 采样参数 top_p，范围 0-1；默认 1 时不发送，避免改变既有请求。 */
+  topP?: number;
+  /** 自定义请求参数 JSON（必须是对象），在标准字段之后合并进请求体。 */
+  extraBodyJson?: string;
   timeoutMs: number;
   supportsMultimodal: boolean;
   thinkingLevel: AiThinkingLevel;
@@ -456,10 +463,13 @@ const CONFIG_STORAGE_KEY = "gkd-rule-studio-ai-config";
 const PROFILE_STORAGE_KEY = "gkd-rule-studio-ai-profiles";
 
 const DEFAULT_CONFIG: AiModelConfig = {
+  protocol: "openai",
   baseURL: "https://api.openai.com/v1",
   apiKey: "",
   model: "gpt-4.1-mini",
   temperature: 0.2,
+  topP: 1,
+  extraBodyJson: "",
   timeoutMs: 120000,
   supportsMultimodal: false,
   thinkingLevel: "none",
@@ -608,6 +618,8 @@ export function getActiveAiProfile(
 }
 
 export function normalizeAiConfig(input: Partial<AiModelConfig>): AiModelConfig {
+  const protocol: AiProtocol =
+    input.protocol === "anthropic" ? "anthropic" : "openai";
   const baseURL =
     typeof input.baseURL === "string"
       ? input.baseURL.trim().replace(/\/+$/g, "")
@@ -619,6 +631,12 @@ export function normalizeAiConfig(input: Partial<AiModelConfig>): AiModelConfig 
     typeof input.temperature === "number" && Number.isFinite(input.temperature)
       ? Math.min(2, Math.max(0, input.temperature))
       : DEFAULT_CONFIG.temperature;
+  const topP =
+    typeof input.topP === "number" && Number.isFinite(input.topP)
+      ? Math.min(1, Math.max(0, input.topP))
+      : DEFAULT_CONFIG.topP!;
+  const extraBodyJson =
+    typeof input.extraBodyJson === "string" ? input.extraBodyJson : "";
   const timeoutMs =
     typeof input.timeoutMs === "number" && Number.isFinite(input.timeoutMs)
       ? Math.min(300000, Math.max(5000, Math.round(input.timeoutMs)))
@@ -652,10 +670,13 @@ export function normalizeAiConfig(input: Partial<AiModelConfig>): AiModelConfig 
   const thinkingUnsupported = input.thinkingUnsupported === true;
 
   return {
+    protocol,
     baseURL,
     apiKey,
     model,
     temperature,
+    topP,
+    extraBodyJson,
     timeoutMs,
     supportsMultimodal,
     thinkingLevel,
@@ -869,6 +890,13 @@ const VENDOR_BASE_PATHS: ReadonlyArray<{
  * 返回不带尾部斜杠、也不带 /chat/completions 的 Base URL。
  */
 export function normalizeAiBaseUrl(baseURL: string): string {
+  return normalizeAiBaseUrlForProtocol(baseURL, "openai");
+}
+
+function normalizeAiBaseUrlForProtocol(
+  baseURL: string,
+  protocol: AiProtocol,
+): string {
   let value = normalizeUrlCharacters(baseURL);
   if (!value) return "";
   if (
@@ -899,9 +927,10 @@ export function normalizeAiBaseUrl(baseURL: string): string {
   );
 
   if (
-    host === "api.anthropic.com" ||
-    /(^|\/)anthropic(\/|$)/i.test(path) ||
-    /\/messages$/i.test(path)
+    protocol === "openai" &&
+    (host === "api.anthropic.com" ||
+      /(^|\/)anthropic(\/|$)/i.test(path) ||
+      /\/messages$/i.test(path))
   ) {
     throw new Error(
       "检测到 Anthropic 原生接口路径（/messages 或 /anthropic）。本工具仅支持 OpenAI 兼容的 /chat/completions，请改填 .../v1 或服务商的 compatible-mode 地址。",
@@ -917,7 +946,9 @@ export function normalizeAiBaseUrl(baseURL: string): string {
     path = "/";
   }
 
-  if (!/\/chat\/completions$/i.test(path)) {
+  if (protocol === "anthropic") {
+    if (path === "/") path = "/v1";
+  } else if (!/\/chat\/completions$/i.test(path)) {
     const vendor = VENDOR_BASE_PATHS.find((item) => item.matches(host));
     if (vendor) {
       if (path === "/") {
@@ -947,10 +978,238 @@ export function buildChatCompletionsUrl(baseURL: string): string {
   return `${normalized}/chat/completions`;
 }
 
+function buildAnthropicMessagesUrl(baseURL: string): string {
+  const normalized = normalizeAiBaseUrlForProtocol(baseURL, "anthropic");
+  if (!normalized) return "";
+  if (/\/messages$/i.test(normalized)) return normalized;
+  return `${normalized}/messages`;
+}
+
+export function buildAiRequestUrl(
+  config: Pick<AiModelConfig, "baseURL" | "protocol">,
+): string {
+  if (config.protocol === "anthropic") {
+    return buildAnthropicMessagesUrl(config.baseURL);
+  }
+  return buildChatCompletionsUrl(config.baseURL);
+}
+
+function buildAiModelsUrlForConfig(
+  config: Pick<AiModelConfig, "baseURL" | "protocol">,
+): string {
+  if (config.protocol === "anthropic") {
+    const messagesUrl = buildAnthropicMessagesUrl(config.baseURL);
+    return messagesUrl.replace(/\/messages$/i, "/models");
+  }
+  return buildAiModelsUrl(config.baseURL);
+}
+
 export function buildAiModelsUrl(baseURL: string): string {
   const chatUrl = buildChatCompletionsUrl(baseURL);
   if (!chatUrl) return "";
   return chatUrl.replace(/\/chat\/completions$/i, "/models");
+}
+
+/** 自定义请求参数必须是 JSON 对象，避免把字符串/数组悄悄合并进请求体。 */
+export function parseAiExtraBodyParams(raw: string | undefined): Record<string, unknown> {
+  const text = raw?.trim() ?? "";
+  if (!text) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    throw new Error("自定义请求参数不是有效 JSON，请填写完整 JSON 对象");
+  }
+  if (!isRecord(parsed) || Array.isArray(parsed)) {
+    throw new Error("自定义请求参数必须是 JSON 对象，例如 {\"top_k\": 40}");
+  }
+  return parsed;
+}
+
+function buildAiRequestHeaders(config: AiModelConfig): Record<string, string> {
+  if (config.protocol === "anthropic") {
+    return {
+      "x-api-key": config.apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+  }
+  return {
+    Authorization: `Bearer ${config.apiKey}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+}
+
+function anthropicImageBlock(url: string): Record<string, unknown> {
+  const dataUrl = /^data:([^;,]+);base64,([\s\S]+)$/i.exec(url.trim());
+  if (dataUrl) {
+    return {
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: dataUrl[1],
+        data: dataUrl[2],
+      },
+    };
+  }
+  return { type: "image", source: { type: "url", url } };
+}
+
+function toAnthropicContent(
+  content: AiChatMessageContent,
+): string | Array<Record<string, unknown>> {
+  if (typeof content === "string") return content;
+  const blocks = content.flatMap((part) => {
+    if (part.type === "text") return [{ type: "text", text: part.text }];
+    return [anthropicImageBlock(part.image_url.url)];
+  });
+  if (blocks.every((block) => block.type === "text")) {
+    return blocks.map((block) => String(block.text)).join("\n");
+  }
+  return blocks;
+}
+
+function mergeAnthropicContent(
+  previous: string | Array<Record<string, unknown>>,
+  next: string | Array<Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const asBlocks = (value: string | Array<Record<string, unknown>>) =>
+    typeof value === "string" ? [{ type: "text", text: value }] : value;
+  return [...asBlocks(previous), ...asBlocks(next)];
+}
+
+function buildAnthropicMessages(messages: AiChatMessage[]): {
+  system: string;
+  messages: Array<{
+    role: "user" | "assistant";
+    content: string | Array<Record<string, unknown>>;
+  }>;
+} {
+  const systemParts: string[] = [];
+  const converted: Array<{
+    role: "user" | "assistant";
+    content: string | Array<Record<string, unknown>>;
+  }> = [];
+  for (const message of messages) {
+    if (message.role === "system") {
+      const text = aiMessageTextContent(message.content).trim();
+      if (text) systemParts.push(text);
+      continue;
+    }
+    const role = message.role === "assistant" ? "assistant" : "user";
+    const content = toAnthropicContent(message.content);
+    const last = converted[converted.length - 1];
+    if (last && last.role === role) {
+      last.content = mergeAnthropicContent(last.content, content);
+    } else {
+      converted.push({ role, content });
+    }
+  }
+  return { system: systemParts.join("\n\n"), messages: converted };
+}
+
+function buildAiThinkingParamsForConfig(
+  config: AiModelConfig,
+): Record<string, unknown> {
+  if ((config.protocol ?? "openai") === "anthropic") {
+    if (
+      config.thinkingLevel === "none" ||
+      config.thinkingLevel === "off" ||
+      !config.thinkingLevel
+    ) {
+      return {};
+    }
+    const budget =
+      config.thinkingLevel === "low"
+        ? 2048
+        : config.thinkingLevel === "medium"
+          ? 4096
+          : 8192;
+    return { thinking: { type: "enabled", budget_tokens: budget } };
+  }
+  return buildAiThinkingParams(config.model, config.thinkingLevel);
+}
+
+function buildAiRequestBody(
+  normalized: AiModelConfig,
+  messages: AiChatMessage[],
+  options: {
+    maxTokens: number;
+    maxTokensField: Exclude<AiMaxTokensField, "auto">;
+    thinkingParams: Record<string, unknown>;
+    includeExtraBody?: boolean;
+  },
+): Record<string, unknown> {
+  const extraParams =
+    options.includeExtraBody === false
+      ? {}
+      : parseAiExtraBodyParams(normalized.extraBodyJson);
+  if ((normalized.protocol ?? "openai") === "anthropic") {
+    const converted = buildAnthropicMessages(messages);
+    const body: Record<string, unknown> = {
+      model: normalized.model,
+      max_tokens: options.maxTokens,
+      messages: converted.messages,
+    };
+    if (converted.system) body.system = converted.system;
+    const thinkingEnabled =
+      (isRecord(options.thinkingParams.thinking) &&
+        options.thinkingParams.thinking.type === "enabled") ||
+      (isRecord(extraParams.thinking) && extraParams.thinking.type === "enabled");
+    if (!thinkingEnabled) {
+      body.temperature = Math.min(1, Math.max(0, normalized.temperature));
+      if (normalized.topP !== undefined && normalized.topP !== 1) {
+        body.top_p = normalized.topP;
+      }
+    }
+    if (Object.keys(options.thinkingParams).length > 0) {
+      Object.assign(body, options.thinkingParams);
+    }
+    Object.assign(body, extraParams);
+    if (isRecord(body.thinking) && body.thinking.type === "enabled") {
+      const rawBudget = body.thinking.budget_tokens;
+      const requested =
+        typeof rawBudget === "number" && Number.isFinite(rawBudget)
+          ? rawBudget
+          : 4096;
+      if (options.maxTokens > 1024) {
+        body.thinking = {
+          ...body.thinking,
+          budget_tokens: Math.max(
+            1024,
+            Math.min(Math.round(requested), options.maxTokens - 1024),
+          ),
+        };
+      } else {
+        delete body.thinking;
+      }
+    }
+    return body;
+  }
+
+  const body: Record<string, unknown> = {
+    model: normalized.model,
+    temperature: normalized.temperature,
+    [options.maxTokensField]: options.maxTokens,
+    messages,
+  };
+  if (normalized.topP !== undefined && normalized.topP !== 1) {
+    body.top_p = normalized.topP;
+  }
+  if (Object.keys(options.thinkingParams).length > 0) {
+    Object.assign(body, options.thinkingParams);
+  }
+  if (typeof body.thinking_budget === "number") {
+    body.thinking_budget = Math.min(
+      body.thinking_budget,
+      Math.max(256, Math.floor(options.maxTokens / 2)),
+    );
+  }
+  Object.assign(body, extraParams);
+  return body;
 }
 
 export type AiThinkingFamily =
@@ -1016,6 +1275,9 @@ export function buildAiThinkingParams(
 export function resolveAiMaxTokensField(
   config: AiModelConfig,
 ): Exclude<AiMaxTokensField, "auto"> {
+  if ((config.protocol ?? "openai") === "anthropic") {
+    return "max_tokens";
+  }
   if (
     config.maxTokensField === "max_tokens" ||
     config.maxTokensField === "max_completion_tokens"
@@ -2045,7 +2307,10 @@ export async function requestAiCandidatesDetailed({
         continue;
       }
       if (isMaxTokensRejection(message)) {
-        if (switchMaxTokensField(message, tuning)) {
+        if (
+          (normalized.protocol ?? "openai") !== "anthropic" &&
+          switchMaxTokensField(message, tuning)
+        ) {
           onDebugLog?.(
             `self-heal:max-tokens-field=${tuning.maxTokensField} attempt=${attempt + 1}`,
           );
@@ -2166,7 +2431,7 @@ function createInitialAiTuningState(
     maxTokensField: resolveAiMaxTokensField(config),
     thinkingParams: config.thinkingUnsupported
       ? {}
-      : buildAiThinkingParams(config.model, config.thinkingLevel),
+      : buildAiThinkingParamsForConfig(config),
     adjustments: {},
   };
 }
@@ -2194,8 +2459,13 @@ export function extractAiFinishReason(response: unknown): string {
   if (!isRecord(response)) return "";
   const choices = Array.isArray(response.choices) ? response.choices : [];
   const choice = choices[0];
-  if (!isRecord(choice)) return "";
-  return firstNonEmptyString(choice.finish_reason).toLowerCase();
+  if (isRecord(choice)) {
+    const reason = firstNonEmptyString(choice.finish_reason).toLowerCase();
+    if (reason) return reason;
+  }
+  const stopReason = firstNonEmptyString(response.stop_reason).toLowerCase();
+  if (stopReason === "max_tokens") return "length";
+  return stopReason;
 }
 
 function isThinkingParamRejection(message: string): boolean {
@@ -2327,6 +2597,18 @@ export function extractAiResponseContent(response: unknown): string {
   const direct = firstNonEmptyString(response.output_text, response.content);
   if (direct) return direct;
 
+  if (Array.isArray(response.content)) {
+    const text = response.content
+      .map((block) => {
+        if (typeof block === "string") return block;
+        if (!isRecord(block) || block.type !== "text") return "";
+        return typeof block.text === "string" ? block.text : "";
+      })
+      .filter(Boolean)
+      .join("");
+    if (text) return text;
+  }
+
   const choices = Array.isArray(response.choices) ? response.choices : [];
   for (const choice of choices) {
     if (!isRecord(choice)) continue;
@@ -2364,33 +2646,20 @@ function buildAiRequestPayloadForAttempt(
   >,
   onDebugLog?: (line: string) => void,
 ): AiRequestPayload {
-  const requestBody: Record<string, unknown> = {
-    model: normalized.model,
-    temperature: normalized.temperature,
-    [tuning.maxTokensField]: tuning.maxTokens,
-    messages,
-  };
-  if (Object.keys(tuning.thinkingParams).length > 0) {
-    Object.assign(requestBody, tuning.thinkingParams);
-  }
-  if (typeof requestBody.thinking_budget === "number") {
-    requestBody.thinking_budget = Math.min(
-      requestBody.thinking_budget,
-      Math.max(256, Math.floor(tuning.maxTokens / 2)),
-    );
-  }
+  const requestBody = buildAiRequestBody(normalized, messages, {
+    maxTokens: tuning.maxTokens,
+    maxTokensField: tuning.maxTokensField,
+    thinkingParams: tuning.thinkingParams,
+  });
   const body = JSON.stringify(requestBody);
   const promptChars = messages.reduce(
     (sum, message) => sum + aiMessageTextContent(message.content).length,
     0,
   );
   const payload: AiRequestPayload = {
-    url: buildChatCompletionsUrl(normalized.baseURL),
+    url: buildAiRequestUrl(normalized),
     body,
-    headers: {
-      Authorization: `Bearer ${normalized.apiKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: buildAiRequestHeaders(normalized),
     timeoutMs: normalized.timeoutMs,
     promptChars,
     bodyChars: body.length,
@@ -2406,11 +2675,36 @@ function buildAiRequestPayloadForAttempt(
       `maxTokens=${tuning.maxTokens}`,
       `maxTokensField=${tuning.maxTokensField}`,
       `thinking=${Object.keys(tuning.thinkingParams).join(",") || "-"}`,
+      `protocol=${normalized.protocol ?? "openai"}`,
       `multimodal=${messages.some((message) => hasImageContent(message.content))}`,
       `apiKey=${maskApiKey(normalized.apiKey)}`,
     ].join(" "),
   );
   return payload;
+}
+
+function buildAiTestPayload(
+  normalized: AiModelConfig,
+  messages: AiChatMessage[],
+  maxTokens: number,
+): AiRequestPayload {
+  const body = buildAiRequestBody(normalized, messages, {
+    maxTokens,
+    maxTokensField: resolveAiMaxTokensField(normalized),
+    thinkingParams: {},
+    includeExtraBody: false,
+  });
+  return {
+    url: buildAiRequestUrl(normalized),
+    body: JSON.stringify(body),
+    headers: buildAiRequestHeaders(normalized),
+    timeoutMs: Math.min(normalized.timeoutMs, 60000),
+    promptChars: messages.reduce(
+      (sum, message) => sum + aiMessageTextContent(message.content).length,
+      0,
+    ),
+    bodyChars: JSON.stringify(body).length,
+  };
 }
 
 export async function testAiConnection(
@@ -2432,23 +2726,12 @@ export async function testAiConnection(
     { role: "user", content: "ping" },
   ];
   const startedAt = Date.now();
-  let maxTokensField = resolveAiMaxTokensField(normalized);
   let raw: AiRawResponse;
   try {
     raw = await sendAiRequest(
       {
         method: "POST",
-        url: buildChatCompletionsUrl(normalized.baseURL),
-        headers: {
-          Authorization: `Bearer ${normalized.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: normalized.model,
-          messages,
-          [maxTokensField]: 1,
-        }),
-        timeoutMs: Math.min(normalized.timeoutMs, 60000),
+        ...buildAiTestPayload(normalized, messages, 1),
       },
       onDebugLog,
     );
@@ -2459,23 +2742,11 @@ export async function testAiConnection(
       (/max_completion_tokens/i.test(message) ||
         /(at\s+least|minimum|too\s+small|greater|>=|至少|最小)/i.test(message))
     ) {
-      const nextField = nextMaxTokensFieldForMessage(maxTokensField, message);
-      if (nextField) maxTokensField = nextField;
-      onDebugLog?.(`test:retry maxTokensField=${maxTokensField} value=16`);
+      onDebugLog?.("test:retry value=16");
       raw = await sendAiRequest(
         {
           method: "POST",
-          url: buildChatCompletionsUrl(normalized.baseURL),
-          headers: {
-            Authorization: `Bearer ${normalized.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: normalized.model,
-            messages,
-            [maxTokensField]: 16,
-          }),
-          timeoutMs: Math.min(normalized.timeoutMs, 60000),
+          ...buildAiTestPayload(normalized, messages, 16),
         },
         onDebugLog,
       );
@@ -2506,16 +2777,13 @@ export async function fetchAiModels(
     throw new Error("请先填写大模型 API Key");
   }
 
-  const url = buildAiModelsUrl(normalized.baseURL);
+  const url = buildAiModelsUrlForConfig(normalized);
   onDebugLog?.(`models:start url=${url}`);
   const raw = await sendAiRequest(
     {
       method: "GET",
       url,
-      headers: {
-        Authorization: `Bearer ${normalized.apiKey}`,
-        Accept: "application/json",
-      },
+      headers: buildAiRequestHeaders(normalized),
       timeoutMs: Math.min(normalized.timeoutMs, 30000),
     },
     onDebugLog,
@@ -2801,6 +3069,8 @@ function buildSystemPrompt(mode: AiMode, includeSwipe = false): string {
     "app 必须是 GKD 应用规则对象：{ id, name, groups }，groups[].rules[].matches 必须是字符串数组。",
     "summary 说明验证思路；risk 说明误触风险。",
     getAiRuleOutputContract({ includeSwipe }),
+    "生成前硬自检：目标 @ 必须落在安全可点击层；所有 selector 必须基于快照真实节点属性，并在当前节点树中只命中目标；信息不足时停止生成并说明缺口，禁止编造节点。",
+    "失败迭代时只改根因：先区分非法（语法/类型）与无效（事件节点范围、节点消失、可点击层、遮挡、时序、action/delay/cd）；每次验证一个假设，连续两次失败必须换思路，禁止只改标题或重复同一 selector。",
     `完整 JSON5 示例（只学习字段结构，不要照抄 appId/selector）：\n${getAiRuleOutputExample({ includeSwipe })}`,
     includeSwipe
       ? "诊断矩阵（本次为滑动任务）：测试版 A 用最稳定的触发 selector + 标准 start/end/duration 滑动；测试版 B 验证同框节点/父节点触发层并调整坐标基准或防连滑参数；测试版 C 仅在需要时调整 actionCd/actionDelay；禁止默认退化为纯点击或 clickCenter。"
@@ -3395,9 +3665,12 @@ function getJsonWithAndroidBridge(
 
 function bearerSecret(headers: Record<string, string>): string | undefined {
   const authorization = headers.Authorization ?? headers.authorization;
-  if (!authorization) return undefined;
-  const secret = authorization.replace(/^Bearer\s+/i, "").trim();
-  return secret || undefined;
+  if (authorization) {
+    const secret = authorization.replace(/^Bearer\s+/i, "").trim();
+    if (secret) return secret;
+  }
+  const apiKey = headers["x-api-key"] ?? headers["X-Api-Key"];
+  return apiKey?.trim() || undefined;
 }
 
 function firstNonEmptyErrorField(

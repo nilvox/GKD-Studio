@@ -1,6 +1,6 @@
 {
   "name": "gkd-studio",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "private": true,
   "license": "SATA-2.0",
   "type": "module",
@@ -17,6 +17,7 @@
     "test": "node scripts/check-windows.cjs && vitest run",
     "typecheck": "node scripts/check-windows.cjs && tsc -b --pretty false",
     "check:ui": "node scripts/check-ui-guardrails.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "check:compat": "node scripts/check-bundle-compat.mjs",
     "check:layout": "python -X utf8 scripts/check-android-layout.py",
     "check:webview-device": "python -X utf8 scripts/check-webview-compat-device.py",

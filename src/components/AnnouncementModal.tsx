@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Download,
   Megaphone,
+  RefreshCw,
   Sparkles,
   X,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import {
   type Announcement,
   announcementToUpdateManifest,
   parseTextWithLinks,
+  resolveAnnouncementActionTarget,
   setStoredLastReadId,
 } from "../lib/announcement";
 import {
@@ -29,7 +31,7 @@ interface AnnouncementModalProps {
   announcement: Announcement;
   onClose: () => void;
   onAcknowledge?: (announcement: Announcement) => void;
-  onCheckUpdate?: () => void;
+  onCheckUpdate: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -46,10 +48,8 @@ export default function AnnouncementModal({
   onCheckUpdate,
 }: AnnouncementModalProps) {
   const isUpdate = announcement.type === "update";
-  const isRepoUpdateAction = Boolean(
-    announcement.actionUrl &&
-      /github\.com\/nilvox\/GKD-Studio\/releases/i.test(announcement.actionUrl),
-  );
+  const actionTarget = resolveAnnouncementActionTarget(announcement);
+  const isUpdateAction = actionTarget === "internal-update";
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -242,7 +242,22 @@ export default function AnnouncementModal({
 
         <div className="announcement-modal-actions">
           {/* 附加自定义链接按钮 */}
-          {announcement.actionUrl && !downloading && (
+          {!downloading && isUpdateAction && (
+            <button
+              className="announcement-btn announcement-btn-secondary"
+              type="button"
+              onClick={() => {
+                handleDismiss();
+                onCheckUpdate();
+              }}
+            >
+              <span>检查并更新</span>
+              <RefreshCw size={14} />
+            </button>
+          )}
+          {!downloading &&
+            actionTarget === "external-link" &&
+            announcement.actionUrl && (
             <a
               className="announcement-btn announcement-btn-secondary"
               href={announcement.actionUrl}
@@ -250,23 +265,11 @@ export default function AnnouncementModal({
               rel="noopener noreferrer"
               onClick={(event) => {
                 event.preventDefault();
-                if (isUpdate || isRepoUpdateAction) {
-                  if (onCheckUpdate) {
-                    handleDismiss();
-                    onCheckUpdate();
-                  } else {
-                    openExternalUrl(announcement.actionUrl!);
-                  }
-                  return;
-                }
+                event.stopPropagation();
                 openExternalUrl(announcement.actionUrl!);
               }}
             >
-              <span>
-                {isUpdate || isRepoUpdateAction
-                  ? "检查并更新"
-                  : announcement.actionText || "查看详情"}
-              </span>
+              <span>{announcement.actionText || "查看详情"}</span>
               <ArrowUpRight size={14} />
             </a>
           )}

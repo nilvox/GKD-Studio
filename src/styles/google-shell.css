@@ -9,9 +9,20 @@ body {
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
+  height: 100%;
   background: var(--gkd-bg);
   color: var(--gkd-text);
   font-family: var(--gkd-font-sans);
+}
+
+body,
+#root {
+  height: 100%;
+}
+
+/* 主壳自己拥有滚动上下文，页面视图切换不再依赖 window/history 的滚动恢复。 */
+body {
+  overflow: hidden;
 }
 
 html:not([data-preset="cyberpunk"]) body {
@@ -27,7 +38,11 @@ html:not([data-preset="cyberpunk"]) body {
   width: min(100%, 680px);
   max-width: 100%;
   overflow-x: hidden;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   margin: 0 auto;
   /* 保留第九版的顶部留白：状态栏下方留出一块呼吸空间，顶栏不要贴着状态栏。 */
   padding: 60px 14px 20px;
@@ -39,17 +54,17 @@ html:not([data-preset="cyberpunk"]) body {
   transition: background-color 180ms var(--gkd-ease), color 180ms var(--gkd-ease);
 }
 
+@supports (height: 100dvh) {
+  .android-shell {
+    height: 100dvh;
+  }
+}
+
 @supports (overflow-x: clip) {
   html,
   body,
   .android-shell {
     overflow-x: clip;
-  }
-}
-
-@supports (height: 100vh) {
-  .android-shell {
-    min-height: 100vh;
   }
 }
 

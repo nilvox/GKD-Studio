@@ -635,7 +635,7 @@ function hasVersionScope(
     "excludeVersionNames",
   ] as const;
   return [group, rule].some((scope) =>
-    fields.some((key) => (scope as Record<string, unknown>)[key] !== undefined),
+    fields.some((key) => (scope as unknown as Record<string, unknown>)[key] !== undefined),
   );
 }
 

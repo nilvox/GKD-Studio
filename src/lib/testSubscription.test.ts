@@ -385,7 +385,7 @@ describe("test subscription draft", () => {
     });
 
     expect(withVersionCodes.apps[0].groups).toHaveLength(3);
-    expect((withVersionCodes.apps[0].groups[1] as Record<string, unknown>).delay).toBe(800);
+    expect((withVersionCodes.apps[0].groups[1] as unknown as Record<string, unknown>).delay).toBe(800);
     expect(withVersionCodes.apps[0].groups[2].versionCodes).toEqual([100, 101]);
   });
 

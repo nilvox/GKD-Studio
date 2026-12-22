@@ -1,7 +1,8 @@
 import JSON5 from "json5";
 import type {
-  LibraryApp, LibraryImportRecord, LibrarySelection, LibrarySource,
-  SubscriptionApp, SubscriptionGroup, SubscriptionRule,
+  AppLibrarySelection, GlobalLibrarySelection, LibraryApp, LibraryImportRecord,
+  LibrarySelection, LibrarySource, SubscriptionApp, SubscriptionGlobalGroup,
+  SubscriptionGroup, SubscriptionRule,
 } from "../types/subscriptionLibrary";
 import { enhancedFetch } from "./networkExtension";
 
@@ -42,8 +43,32 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
     if (ids.has(app.id)) throw new Error(`订阅中存在重复应用包名：${app.id}`);
     ids.add(app.id);
   }
+  if (value.globalGroups !== undefined && !Array.isArray(value.globalGroups)) {
+    throw new Error("订阅的 globalGroups 必须是数组");
+  }
+  const globalGroups = value.globalGroups ?? [];
+  for (const raw of globalGroups) {
+    const inspected = inspectLibraryGlobalGroup(raw, { allowExternalReferences: true });
+    if (!inspected.globalGroup) {
+      throw new Error(`全局规则组 ${inspected.name} 结构不支持：${inspected.error}`);
+    }
+  }
+  if (value.categories !== undefined && !Array.isArray(value.categories)) {
+    throw new Error("订阅的 categories 必须是数组");
+  }
+  for (const raw of (value.categories ?? []) as unknown[]) {
+    if (!isRecord(raw) || !isInteger(raw.key) || typeof raw.name !== "string" || !raw.name.trim()) {
+      throw new Error("规则分类需要有效的 key 和 name");
+    }
+    if (raw.enable !== undefined && raw.enable !== null && typeof raw.enable !== "boolean") {
+      throw new Error("规则分类 enable 必须是布尔值或 null");
+    }
+  }
   assertFiniteJson(value);
-  return { ...value, apps } as LibrarySource["subscription"];
+  const result: Record<string, unknown> = { ...value, apps };
+  if (value.globalGroups !== undefined) result.globalGroups = globalGroups;
+  if (value.categories !== undefined) result.categories = value.categories;
+  return result as LibrarySource["subscription"];
 }
 
 export async function refreshLibrarySource(
@@ -121,49 +146,110 @@ export function searchLibraryApps(sources: LibrarySource[], input: string) {
     .sort((a, b) => Number(b.names.has(input.trim())) - Number(a.names.has(input.trim())) || a.name.localeCompare(b.name, "zh-CN"));
 }
 
-export function inspectLibraryGroup(raw: unknown): { group?: SubscriptionGroup; error?: string; name: string } {
-  const name = isRecord(raw) && typeof raw.name === "string" ? raw.name : "无法识别的规则组";
-  try {
-    if (!isRecord(raw) || !isInteger(raw.key) || typeof raw.name !== "string" || !raw.name.trim()) {
-      throw new Error("规则组缺少有效的 key 或名称");
-    }
-    if (raw.enable !== undefined && typeof raw.enable !== "boolean") throw new Error("enable 必须是布尔值");
-    if (raw.desc !== undefined && typeof raw.desc !== "string") throw new Error("desc 必须是文字");
-    if (raw.rules === undefined) throw new Error("规则组缺少 rules");
-    const rules = (Array.isArray(raw.rules) ? raw.rules : [raw.rules]).map(normalizeLibraryRule);
-    if (rules.length === 0) throw new Error("规则组没有规则");
-    const keys = new Set<number>();
-    for (const rule of rules) if (rule.key !== undefined) {
-      if (keys.has(rule.key)) throw new Error(`规则 key 重复：${rule.key}`);
-      keys.add(rule.key);
-    }
-    if (raw.scopeKeys !== undefined) {
-      const externalKeys = integerArray(raw.scopeKeys).filter((key) => key !== raw.key);
+function inspectLibraryRules(
+  raw: unknown,
+  global: boolean,
+  allowExternalReferences = false,
+): SubscriptionRule[] {
+  if (!isRecord(raw) || !isInteger(raw.key) || typeof raw.name !== "string" || !raw.name.trim()) {
+    throw new Error("规则组缺少有效的 key 或名称");
+  }
+  if (raw.enable !== undefined && typeof raw.enable !== "boolean") throw new Error("enable 必须是布尔值");
+  if (raw.desc !== undefined && typeof raw.desc !== "string") throw new Error("desc 必须是文字");
+  if (raw.rules === undefined) throw new Error("规则组缺少 rules");
+  const rules = (Array.isArray(raw.rules) ? raw.rules : [raw.rules]).map(normalizeLibraryRule);
+  if (rules.length === 0) throw new Error("规则组没有规则");
+  const keys = new Set<number>();
+  for (const rule of rules) if (rule.key !== undefined) {
+    if (keys.has(rule.key)) throw new Error(`规则 key 重复：${rule.key}`);
+    keys.add(rule.key);
+  }
+  if (raw.scopeKeys !== undefined) {
+    const scopeKeys = integerArray(raw.scopeKeys);
+    if (!allowExternalReferences) {
+      const externalKeys = scopeKeys.filter((key) => key !== raw.key);
       if (externalKeys.length) throw new Error(`依赖其他规则组（key：${externalKeys.join("、")}），第一版仅支持独立规则组`);
     }
-    for (const props of [raw, ...rules]) {
-      for (const field of ["actionCdKey", "actionMaximumKey"]) {
-        if (props[field] !== undefined && !isInteger(props[field])) throw new Error(`${field} 必须是整数`);
+  }
+  if (global && raw.disableIfAppGroupMatch !== undefined && typeof raw.disableIfAppGroupMatch !== "string") {
+    throw new Error("disableIfAppGroupMatch 必须是文字");
+  }
+  for (const props of [raw, ...rules]) {
+    if (global) {
+      for (const field of ["matchAnyApp", "matchLauncher", "matchSystemApp"] as const) {
+        if (props[field] !== undefined && typeof props[field] !== "boolean") {
+          throw new Error(`${field} 必须是布尔值`);
+        }
       }
-      const references = [
-        ...(props.preKeys === undefined ? [] : integerArray(props.preKeys)),
-        ...(props.actionCdKey === undefined ? [] : integerArray(props.actionCdKey)),
-        ...(props.actionMaximumKey === undefined ? [] : integerArray(props.actionMaximumKey)),
-      ];
+      if (props.apps !== undefined) {
+        if (!Array.isArray(props.apps)) throw new Error("全局规则的 apps 必须是数组");
+        for (const app of props.apps) {
+          if (!isRecord(app) || typeof app.id !== "string" || !app.id.trim()) {
+            throw new Error("全局规则应用配置需要有效的 id");
+          }
+          if (app.enable !== undefined && typeof app.enable !== "boolean") {
+            throw new Error("全局规则应用配置 enable 必须是布尔值");
+          }
+        }
+      }
+    }
+    for (const field of ["actionCdKey", "actionMaximumKey"]) {
+      if (props[field] !== undefined && !isInteger(props[field])) throw new Error(`${field} 必须是整数`);
+    }
+    const references = [
+      ...(props.preKeys === undefined ? [] : integerArray(props.preKeys)),
+      ...(props.actionCdKey === undefined ? [] : integerArray(props.actionCdKey)),
+      ...(props.actionMaximumKey === undefined ? [] : integerArray(props.actionMaximumKey)),
+    ];
+    if (!allowExternalReferences) {
       const missing = references.filter((key) => !keys.has(key));
       if (missing.length) throw new Error(`规则引用缺失（key：${[...new Set(missing)].join("、")}），无法独立交付`);
     }
-    return { name, group: { ...raw, key: raw.key, name: raw.name, rules } };
+  }
+  return rules;
+}
+
+export function inspectLibraryGroup(raw: unknown): { group?: SubscriptionGroup; error?: string; name: string } {
+  const name = isRecord(raw) && typeof raw.name === "string" ? raw.name : "无法识别的规则组";
+  try {
+    if (!isRecord(raw)) throw new Error("规则组必须是对象");
+    const rules = inspectLibraryRules(raw, false);
+    const checked = raw as Record<string, unknown> & { key: number; name: string };
+    return { name, group: { ...checked, key: checked.key, name: checked.name, rules } };
   } catch (cause) { return { name, error: cause instanceof Error ? cause.message : "规则组结构不支持" }; }
 }
 
-export function selectLibraryGroup(source: LibrarySource, app: LibraryApp, index: number): LibrarySelection {
+export function inspectLibraryGlobalGroup(
+  raw: unknown,
+  options: { allowExternalReferences?: boolean } = {},
+): { globalGroup?: SubscriptionGlobalGroup; error?: string; name: string } {
+  const name = isRecord(raw) && typeof raw.name === "string" ? raw.name : "无法识别的全局规则组";
+  try {
+    if (!isRecord(raw)) throw new Error("全局规则组必须是对象");
+    const rules = inspectLibraryRules(raw, true, options.allowExternalReferences === true);
+    const checked = raw as Record<string, unknown> & { key: number; name: string };
+    return {
+      name,
+      globalGroup: {
+        ...checked,
+        key: checked.key,
+        name: checked.name,
+        rules,
+      } as SubscriptionGlobalGroup,
+    };
+  } catch (cause) {
+    return { name, error: cause instanceof Error ? cause.message : "全局规则组结构不支持" };
+  }
+}
+
+export function selectLibraryGroup(source: LibrarySource, app: LibraryApp, index: number): AppLibrarySelection {
   const inspected = inspectLibraryGroup(app.groups[index]);
   if (!inspected.group) throw new Error(inspected.error);
   const group = inspected.group;
   const duplicateKey = app.groups.some((raw, i) => i !== index && isRecord(raw) && raw.key === group.key);
   if (duplicateKey) throw new Error(`同一应用中的规则组 key 重复：${group.key}`);
   return {
+    kind: "app",
     id: JSON.stringify([source.url, app.id, group.key]), sourceUrl: source.url,
     subscriptionId: source.subscription.id, subscriptionName: source.subscription.name,
     version: source.subscription.version,
@@ -171,17 +257,44 @@ export function selectLibraryGroup(source: LibrarySource, app: LibraryApp, index
   };
 }
 
+export function selectLibraryGlobalGroup(
+  source: LibrarySource,
+  raw: unknown,
+  index: number,
+): GlobalLibrarySelection {
+  const inspected = inspectLibraryGlobalGroup(raw);
+  if (!inspected.globalGroup) throw new Error(inspected.error);
+  const globalGroup = inspected.globalGroup;
+  const duplicateKey = (source.subscription.globalGroups ?? []).some((item, i) =>
+    i !== index && isRecord(item) && item.key === globalGroup.key);
+  if (duplicateKey) throw new Error(`同一订阅的全局规则组 key 重复：${globalGroup.key}`);
+  return {
+    kind: "global",
+    id: JSON.stringify([source.url, "global", globalGroup.key]),
+    sourceUrl: source.url,
+    subscriptionId: source.subscription.id,
+    subscriptionName: source.subscription.name,
+    version: source.subscription.version,
+    globalGroup: clone(globalGroup),
+  };
+}
+
 export function stringifyLibrarySelection(selection: LibrarySelection): string {
   const attribution = JSON5.stringify({ 来源: selection.subscriptionName, 版本: selection.version, 链接: selection.sourceUrl });
-  return `// ${attribution}\n${JSON5.stringify(selection.app, null, 2)}`;
+  const payload = selection.kind === "global" ? selection.globalGroup : selection.app;
+  return `// ${attribution}\n${JSON5.stringify(payload, null, 2)}`;
 }
 
 export function prepareLibraryAppend(selection: LibrarySelection): SubscriptionApp {
+  if (selection.kind === "global") {
+    throw new Error("GKD HTTP 追加接口只支持应用规则组；全局规则组请复制 JSON5 后在本地订阅中导入");
+  }
   return clone(selection.app);
 }
 
 export function libraryContentKey(selection: LibrarySelection): string {
-  return `${selection.id}\n${stableJson(selection.app)}`;
+  const payload = selection.kind === "global" ? selection.globalGroup : selection.app;
+  return `${selection.id}\n${stableJson(payload)}`;
 }
 
 export function loadLibraryImports(storage: LibraryStorage = localStorage): { records: LibraryImportRecord[]; error?: string } {
@@ -196,7 +309,12 @@ export function loadLibraryImports(storage: LibraryStorage = localStorage): { re
       (item.complete !== undefined && typeof item.complete !== "boolean") ||
       typeof item.importedAt !== "number" || !Number.isFinite(item.importedAt) ||
       !isValidImportedApp(item.app) || !isValidImportedApp(item.submittedApp))) throw new Error("导入记录损坏");
-    return { records: records as LibraryImportRecord[] };
+    return {
+      records: (records as Array<Record<string, unknown>>).map((item) => ({
+        ...item,
+        kind: "app",
+      })) as unknown as LibraryImportRecord[],
+    };
   } catch { return { records: [], error: "读取固定副本记录失败，原记录未被覆盖；可先使用复制" }; }
 }
 

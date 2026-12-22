@@ -26,6 +26,52 @@ export interface GkdSwipeArg {
   duration: number;
 }
 
+export interface GkdIntegerMatcher {
+  include?: number[];
+  exclude?: number[];
+  minimum?: number;
+  maximum?: number;
+}
+
+export interface GkdStringMatcher {
+  include?: string[];
+  exclude?: string[];
+  pattern?: string;
+}
+
+/** 官方 RawCommonProps 中可写在规则组或规则上的控制字段。 */
+export interface RuleControlFields {
+  fastQuery?: boolean;
+  matchRoot?: boolean;
+  actionDelay?: number;
+  actionCd?: number;
+  matchDelay?: number;
+  matchTime?: number;
+  actionMaximum?: number;
+  resetMatch?: "app" | "activity" | "match";
+  actionCdKey?: number;
+  actionMaximumKey?: number;
+  order?: number;
+  forcedTime?: number;
+  priorityTime?: number;
+  priorityActionMaximum?: number;
+  snapshotUrls?: string[];
+  excludeSnapshotUrls?: string[];
+  exampleUrls?: string[];
+}
+
+/** 官方 RawAppRuleProps 中可写在规则组或规则上的作用域字段。 */
+export interface RuleScopeFields {
+  activityIds?: string | string[];
+  excludeActivityIds?: string | string[];
+  versionCodes?: number[];
+  excludeVersionCodes?: number[];
+  versionNames?: string[];
+  excludeVersionNames?: string[];
+  versionCode?: unknown;
+  versionName?: unknown;
+}
+
 export type SwipeCoordinateAnchor = "screen" | "node" | "custom";
 export type SwipeDirectionPreset = "up" | "down" | "left" | "right" | "custom";
 
@@ -147,12 +193,10 @@ export type SelectorPlan =
       descendant: SimpleSelector;
     };
 
-export interface RuleDraft {
+export interface RuleDraft extends RuleControlFields, RuleScopeFields {
   key: number;
   name?: string;
   preKeys?: number[];
-  activityIds?: string | string[];
-  excludeActivityIds?: string | string[];
   matches: string[];
   /** 官方规则可选分支：任一命中即满足该分支，但与 matches 同时存在时仍点击 matches 末项。 */
   anyMatches?: string[];
@@ -161,24 +205,7 @@ export interface RuleDraft {
   /** 全部命中才否决本规则。 */
   excludeAllMatches?: string[];
   enable?: boolean;
-  versionCodes?: number[];
-  excludeVersionCodes?: number[];
-  versionNames?: string[];
-  excludeVersionNames?: string[];
-  versionCode?: unknown;
-  versionName?: unknown;
-  fastQuery?: boolean;
   action?: string;
-  snapshotUrls?: string[];
-  excludeSnapshotUrls?: string[];
-  exampleUrls?: string[];
-  actionDelay?: number;
-  matchTime?: number;
-  actionMaximum?: number;
-  actionCd?: number;
-  forcedTime?: number;
-  matchRoot?: boolean;
-  resetMatch?: "app" | "activity" | "match";
   swipeArg?: GkdSwipeArg;
   position?: GkdPosition;
 }
@@ -208,34 +235,55 @@ export interface RuleGenerationPlan {
   debugAdvice: string[];
 }
 
+export type AppRuleGroup = RuleControlFields & RuleScopeFields & {
+  key: number;
+  name: string;
+  desc?: string;
+  enable?: boolean;
+  scopeKeys?: number[];
+  ignoreGlobalGroupMatch?: boolean;
+  action?: string;
+  swipeArg?: GkdSwipeArg;
+  position?: GkdPosition;
+  rules: RuleDraft[];
+};
+
 export interface AppRuleDraft {
   id: string;
   name: string;
-  groups: Array<{
-    key: number;
-    name: string;
-    desc?: string;
-    fastQuery?: boolean;
-    enable?: boolean;
-    activityIds?: string | string[];
-    excludeActivityIds?: string | string[];
-    versionCodes?: number[];
-    excludeVersionCodes?: number[];
-    versionNames?: string[];
-    excludeVersionNames?: string[];
-    versionCode?: unknown;
-    versionName?: unknown;
-    matchTime?: number;
-    actionMaximum?: number;
-    actionCd?: number;
-    forcedTime?: number;
-    matchRoot?: boolean;
-    resetMatch?: "app" | "activity" | "match";
-    action?: string;
-    swipeArg?: GkdSwipeArg;
-    position?: GkdPosition;
-    rules: RuleDraft[];
-  }>;
+  groups: AppRuleGroup[];
+}
+
+export interface GlobalRuleAppScope extends RuleScopeFields {
+  id: string;
+  enable?: boolean;
+}
+
+export interface GlobalRuleDraft extends RuleDraft {
+  matchAnyApp?: boolean;
+  matchLauncher?: boolean;
+  matchSystemApp?: boolean;
+  apps?: GlobalRuleAppScope[];
+}
+
+export interface GlobalRuleGroup extends RuleControlFields {
+  key: number;
+  name: string;
+  desc?: string;
+  enable?: boolean;
+  scopeKeys?: number[];
+  rules: GlobalRuleDraft[];
+  matchAnyApp?: boolean;
+  matchLauncher?: boolean;
+  matchSystemApp?: boolean;
+  apps?: GlobalRuleAppScope[];
+  disableIfAppGroupMatch?: string;
+}
+
+export interface SubscriptionCategoryDraft {
+  key: number;
+  name: string;
+  enable?: boolean | null;
 }
 
 export interface SelectorValidation {

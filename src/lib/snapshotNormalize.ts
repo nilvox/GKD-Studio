@@ -4,7 +4,8 @@ import type {
   NormalizedSnapshotNode,
   ParsedGkdSnapshot,
   RawGkdSnapshot,
-  SnapshotNode,
+  RawSnapshotNode,
+  SnapshotNodeAttr,
 } from "../types/gkdSnapshot";
 
 export function normalizeSnapshot(
@@ -38,22 +39,48 @@ export function normalizeSnapshot(
   };
 }
 
-function normalizeNode(node: SnapshotNode): NormalizedSnapshotNode {
+function normalizeNode(node: RawSnapshotNode): NormalizedSnapshotNode {
+  const sourceAttr = node.attr ?? null;
+  const missingAttr = sourceAttr === null;
+  const attr: SnapshotNodeAttr = sourceAttr ?? {
+    id: null,
+    vid: null,
+    name: "",
+    text: null,
+    desc: null,
+    clickable: false,
+    focusable: false,
+    checkable: false,
+    checked: false,
+    editable: false,
+    longClickable: false,
+    visibleToUser: false,
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 0,
+    height: 0,
+    childCount: 0,
+    index: 0,
+    depth: 0,
+  };
   return {
     ...node,
+    ...(missingAttr ? { missingAttr: true } : {}),
     attr: {
-      ...node.attr,
-      id: node.attr.id ?? null,
-      vid: node.attr.vid ?? null,
-      text: node.attr.text ?? null,
-      desc: node.attr.desc ?? null,
-      clickable: Boolean(node.attr.clickable),
-      focusable: Boolean(node.attr.focusable),
-      checkable: Boolean(node.attr.checkable),
-      checked: Boolean(node.attr.checked),
-      editable: Boolean(node.attr.editable),
-      longClickable: Boolean(node.attr.longClickable),
-      visibleToUser: Boolean(node.attr.visibleToUser),
+      ...attr,
+      id: attr.id ?? null,
+      vid: attr.vid ?? null,
+      text: attr.text ?? null,
+      desc: attr.desc ?? null,
+      clickable: Boolean(attr.clickable),
+      focusable: Boolean(attr.focusable),
+      checkable: Boolean(attr.checkable),
+      checked: Boolean(attr.checked),
+      editable: Boolean(attr.editable),
+      longClickable: Boolean(attr.longClickable),
+      visibleToUser: Boolean(attr.visibleToUser),
     },
     children: [],
   };

@@ -13,6 +13,17 @@ export const AI_RULE_OUTPUT_CONTRACT = [
   "- actionDelay、actionCd、forcedTime、matchTime、actionMaximum 均为非负整数（其中 actionMaximum >= 1）。",
   "- 不要新增或拼错字段名；字段名和值类型必须与下面示例一致。",
   "- 所有 selector 只能出现在 matches/anyMatches/excludeMatches/excludeAllMatches 的字符串元素中，并且必须是合法 GKD selector。",
+  "- 规则控制字段只能使用官方字段：actionCd、actionDelay、matchDelay、matchTime、actionMaximum、resetMatch、actionCdKey、actionMaximumKey、order、forcedTime、priorityTime、priorityActionMaximum、fastQuery、matchRoot；组级可使用 scopeKeys；不要发明字段。",
+  "- preKeys、actionCdKey、actionMaximumKey 只能引用本应用内真实存在的规则 key；scopeKeys 只能引用已存在的其他规则组 key，不能悬空或自引用。",
+  "- versionCode、versionName 使用官方匹配器对象（versionCode: {include,exclude,minimum,maximum}；versionName: {include,exclude,pattern}），不要把 versionCodes/versionNames 旧字段当成新写法。",
+  "- position 只能用于 clickCenter/longClickCenter，不能与其它 action 混写。",
+  "- 条件字段语义：excludeMatches 任一命中即排除；excludeAllMatches 全部命中才排除；anyMatches 任一命中即可匹配，但与 matches 同时存在时仍点击 matches 最后一项。",
+  "- 可点击层硬规则：目标节点 clickable=false 时，先寻找安全 clickable=true 的父/子节点作为 @；确实没有安全可点击层时才使用 action:'clickCenter'。clickCenter 不是解决选择器写不出来的兜底。",
+  "- 选择器优先最短稳定路径：vid/id > text/desc > 一步兄弟/父子关系；能用目标自身属性或一步关系，不要写长祖先链。",
+  "- 唯一性与误触面：选择器必须在当前节点树只命中目标；模糊文字加 text.length 上限；一般加 visibleToUser=true；开屏/一次性弹窗加 actionMaximum:1、resetMatch:'app'，必要时加 matchTime。",
+  "- 动态文本/倒计时：使用前缀/后缀/包含/正则或稳定属性，不写死动态数字；只能使用官方节点属性，禁止 bounds、class、selected、enabled 等不存在的选择器属性。",
+  "- 非法与无效分开诊断：语法错误先修关系符、引号、括号和字段类型；能编译但运行无效时，再查事件节点范围、节点消失、可点击层、遮挡、action/delay/cd。连续两次失败必须改变假设，不能只改标题或重复同一个 selector。",
+  "- 快照证据不足时不要编造节点 id/text 或硬写规则；明确说明缺少的事实并请求补充快照。",
 ].join("\n");
 
 export const AI_RULE_OUTPUT_EXAMPLE = `{

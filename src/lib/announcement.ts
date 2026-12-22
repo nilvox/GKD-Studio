@@ -252,3 +252,26 @@ export function announcementToUpdateManifest(ann: Announcement): UpdateManifest 
     notes: ann.content,
   };
 }
+
+export type AnnouncementActionTarget =
+  | "internal-update"
+  | "external-link"
+  | "none";
+
+/**
+ * 决定公告操作按钮的去向。
+ * 版本更新与 GitHub Releases 链接必须走应用内更新面板，不交给系统浏览器。
+ */
+export function resolveAnnouncementActionTarget(
+  ann: Pick<Announcement, "type" | "actionUrl">,
+): AnnouncementActionTarget {
+  const url = ann.actionUrl?.trim();
+  if (!url) return "none";
+  if (ann.type === "update") return "internal-update";
+  if (
+    /^https?:\/\/github\.com\/[^/]+\/[^/]+\/releases(?:[/?#]|$)/i.test(url)
+  ) {
+    return "internal-update";
+  }
+  return "external-link";
+}

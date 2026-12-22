@@ -18,9 +18,11 @@ import {
   X,
 } from "lucide-react";
 import {
+  AI_PROTOCOL_OPTIONS,
   AI_THINKING_LEVEL_OPTIONS,
   fetchAiModels,
   normalizeAiConfig,
+  parseAiExtraBodyParams,
   type AiModelConfig,
   type AiModelProfile,
 } from "../lib/aiModel";
@@ -208,6 +210,16 @@ export const AndroidAiConfigDialog = forwardRef<
     return true;
   }
 
+  function validateExtraBodyParams(): boolean {
+    try {
+      parseAiExtraBodyParams(draft.config.extraBodyJson);
+      return true;
+    } catch (cause) {
+      onShowError(cause instanceof Error ? cause.message : "自定义请求参数不是有效 JSON 对象");
+      return false;
+    }
+  }
+
   function updateDraftConfig(patch: Partial<AiModelConfig>): void {
     if (patch.baseURL !== undefined) clearFieldError("baseURL");
     if (patch.apiKey !== undefined) clearFieldError("apiKey");
@@ -219,9 +231,11 @@ export const AndroidAiConfigDialog = forwardRef<
     const thinkingChanged =
       patch.thinkingLevel !== undefined &&
       patch.thinkingLevel !== draft.config.thinkingLevel;
+    const protocolChanged =
+      patch.protocol !== undefined && patch.protocol !== draft.config.protocol;
     const nextPatch: Partial<AiModelConfig> = {
       ...patch,
-      ...(thinkingChanged ? { thinkingUnsupported: false } : {}),
+      ...(thinkingChanged || protocolChanged ? { thinkingUnsupported: false } : {}),
       ...(targetChanged ? DEFAULT_AI_AUTO_TUNE_FIELDS : {}),
     };
     const nextDraft = {
@@ -344,6 +358,24 @@ export const AndroidAiConfigDialog = forwardRef<
             />
           </label>
           <label>
+            <span>协议</span>
+            <select
+              className="android-select"
+              value={draft.config.protocol ?? "openai"}
+              onChange={(event) =>
+                updateDraftConfig({
+                  protocol: event.target.value as AiModelConfig["protocol"],
+                })
+              }
+            >
+              {AI_PROTOCOL_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             <span>Base URL（必填）</span>
             <input
               ref={baseURLInputRef}
@@ -357,6 +389,9 @@ export const AndroidAiConfigDialog = forwardRef<
               onChange={(event) => updateDraftConfig({ baseURL: event.target.value })}
               onFocus={dismissTransientNoticeOnFocus}
             />
+            <small className="android-ai-field-hint">
+              OpenAI 兼容填写 .../v1；Anthropic 原生填写 https://api.anthropic.com/v1
+            </small>
             {fieldErrors.baseURL && (
               <span
                 id="ai-config-base-url-error"
@@ -490,6 +525,18 @@ export const AndroidAiConfigDialog = forwardRef<
             </label>
           </div>
           <label>
+            <span>Top P</span>
+            <input
+              className="android-input"
+              inputMode="decimal"
+              value={String(draft.config.topP ?? 1)}
+              onChange={(event) =>
+                updateDraftConfig({ topP: Number(event.target.value) })
+              }
+              onFocus={dismissTransientNoticeOnFocus}
+            />
+          </label>
+          <label>
             <span>思考档位</span>
             <select
               className="android-select"
@@ -508,6 +555,22 @@ export const AndroidAiConfigDialog = forwardRef<
               ))}
             </select>
           </label>
+          <label>
+            <span>自定义请求参数 JSON（可选）</span>
+            <textarea
+              className="android-input"
+              rows={3}
+              value={draft.config.extraBodyJson ?? ""}
+              placeholder='{"top_k": 40}'
+              onChange={(event) =>
+                updateDraftConfig({ extraBodyJson: event.target.value })
+              }
+              onFocus={dismissTransientNoticeOnFocus}
+            />
+            <small className="android-ai-field-hint">
+              必须是 JSON 对象，会合并进请求体；可填写服务商扩展参数或自定义 thinking JSON。
+            </small>
+          </label>
           <label className="android-ai-toggle-row">
             <input
               checked={draft.config.supportsMultimodal}
@@ -525,6 +588,7 @@ export const AndroidAiConfigDialog = forwardRef<
             type="button"
             onClick={() => {
               if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
+              if (!validateExtraBodyParams()) return;
               onSaveProfile(draft);
             }}
           >
@@ -537,6 +601,7 @@ export const AndroidAiConfigDialog = forwardRef<
             type="button"
             onClick={() => {
               if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
+              if (!validateExtraBodyParams()) return;
               onTestConfig(draft.config);
             }}
           >

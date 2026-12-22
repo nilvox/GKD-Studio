@@ -5,7 +5,12 @@
  * 与 inlineRuleTesting 配合：后者构建活跃测试集，本模块输出 payload。
  */
 import JSON5 from "json5";
-import type { AppRuleDraft, RuleDraft } from "../types/ruleDraft";
+import type {
+  AppRuleDraft,
+  GlobalRuleGroup,
+  RuleDraft,
+  SubscriptionCategoryDraft,
+} from "../types/ruleDraft";
 import { normalizeSwipeArgForCompare } from "./swipeExpression";
 
 export interface RawSubscriptionDraft {
@@ -14,10 +19,13 @@ export interface RawSubscriptionDraft {
   version: number;
   author: string;
   apps: AppRuleDraft[];
+  globalGroups?: GlobalRuleGroup[];
+  categories?: SubscriptionCategoryDraft[];
 }
 
 export interface TestSubscriptionDraft {
   apps: AppRuleDraft[];
+  globalGroups?: GlobalRuleGroup[];
   dirty: boolean;
   lastImportedAt?: number;
   lastImportedSummary?: TestSubscriptionSummary;
@@ -103,6 +111,9 @@ export function exportRawSubscription(
     version: 1,
     author: "local",
     apps: draft.apps.map(cloneAppDraft),
+    ...(draft.globalGroups && draft.globalGroups.length > 0
+      ? { globalGroups: draft.globalGroups }
+      : {}),
   }) as RawSubscriptionDraft;
 }
 

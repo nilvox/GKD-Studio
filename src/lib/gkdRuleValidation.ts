@@ -161,11 +161,16 @@ export function validateAppRuleDraft(
   if (value.groups.length === 0) {
     issue("app.groups", "至少需要一个规则组", "value", issues);
   }
+  const groupKeys = new Set<number>(
+    value.groups
+      .map((group) => (isRecord(group) && Number.isSafeInteger(group.key) ? group.key : null))
+      .filter((key): key is number => key !== null),
+  );
   value.groups.forEach((group, groupIndex) => {
     validateGroup(
       group,
       `app.groups[${groupIndex}]`,
-      { strict, validateSelectors, issues },
+      { strict, validateSelectors, issues, groupKeys },
     );
   });
 
@@ -196,6 +201,7 @@ interface ValidationContext {
   strict: boolean;
   validateSelectors: boolean;
   issues: GkdRuleValidationIssue[];
+  groupKeys?: ReadonlySet<number>;
 }
 
 interface GroupInheritedFields {
@@ -239,7 +245,16 @@ function validateGroup(
     context.issues,
   );
   checkOptionalNonNegativeInteger(value.delay, `${path}.delay`, context.issues);
-  checkOptionalNumber(value.matchDelay, `${path}.matchDelay`, context.issues);
+  checkOptionalNonNegativeInteger(value.matchDelay, `${path}.matchDelay`, context.issues);
+  checkOptionalInteger(value.order, `${path}.order`, context.issues);
+  checkOptionalNonNegativeInteger(value.priorityTime, `${path}.priorityTime`, context.issues);
+  checkOptionalPositiveInteger(
+    value.priorityActionMaximum,
+    `${path}.priorityActionMaximum`,
+    context.issues,
+  );
+  checkOptionalInteger(value.actionCdKey, `${path}.actionCdKey`, context.issues);
+  checkOptionalInteger(value.actionMaximumKey, `${path}.actionMaximumKey`, context.issues);
   checkOptionalNonNegativeInteger(
     value.forcedTime,
     `${path}.forcedTime`,
@@ -266,6 +281,19 @@ function validateGroup(
   );
   checkOptionalStringList(value.exampleUrls, `${path}.exampleUrls`, context.issues);
   checkOptionalIntegerList(value.scopeKeys, `${path}.scopeKeys`, context.issues);
+  if (context.groupKeys && value.scopeKeys !== undefined && value.scopeKeys !== null) {
+    const scopeKeys = Array.isArray(value.scopeKeys) ? value.scopeKeys : [value.scopeKeys];
+    const missing = scopeKeys.filter((key) =>
+      Number.isSafeInteger(key) && !context.groupKeys?.has(key as number));
+    if (missing.length > 0) {
+      issue(
+        `${path}.scopeKeys`,
+        `引用了当前应用规则中不存在的规则组 key：${[...new Set(missing)].join("、")}`,
+        "value",
+        context.issues,
+      );
+    }
+  }
   checkOptionalVersionCode(value.versionCode, `${path}.versionCode`, context.issues);
   checkOptionalVersionCodes(value.versionCodes, `${path}.versionCodes`, context.issues);
   checkOptionalVersionCodes(
@@ -332,7 +360,16 @@ function validateRule(
     `${path}.actionDelay`,
     context.issues,
   );
-  checkOptionalNumber(value.matchDelay, `${path}.matchDelay`, context.issues);
+  checkOptionalNonNegativeInteger(value.matchDelay, `${path}.matchDelay`, context.issues);
+  checkOptionalInteger(value.order, `${path}.order`, context.issues);
+  checkOptionalNonNegativeInteger(value.priorityTime, `${path}.priorityTime`, context.issues);
+  checkOptionalPositiveInteger(
+    value.priorityActionMaximum,
+    `${path}.priorityActionMaximum`,
+    context.issues,
+  );
+  checkOptionalInteger(value.actionCdKey, `${path}.actionCdKey`, context.issues);
+  checkOptionalInteger(value.actionMaximumKey, `${path}.actionMaximumKey`, context.issues);
   checkOptionalNonNegativeInteger(value.matchTime, `${path}.matchTime`, context.issues);
   checkOptionalPositiveInteger(
     value.actionMaximum,
@@ -564,20 +601,6 @@ function checkOptionalPositiveInteger(
     issue(path, "必须是大于等于 1 的整数", "type", issues);
   } else if ((value as number) < 1) {
     issue(path, "必须大于等于 1", "value", issues);
-  }
-}
-
-function checkOptionalNumber(
-  value: unknown,
-  path: string,
-  issues: GkdRuleValidationIssue[],
-): void {
-  if (
-    value !== undefined &&
-    value !== null &&
-    (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-  ) {
-    issue(path, "必须是大于等于 0 的数字", "type", issues);
   }
 }
 

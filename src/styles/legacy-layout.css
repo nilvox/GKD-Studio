@@ -29,7 +29,7 @@ html[data-preset][data-mode] .android-shell.gkd-shell-has-nav.gkd-has-selection-
 html[data-preset][data-mode] .gkd-selection-mode-tag,html[data-preset][data-mode] .gkd-legend-pill{border-radius:999px}
 html[data-preset][data-mode] body{background-attachment:scroll!important}
 html[data-preset][data-mode] .android-header{position:relative!important}
-html[data-preset][data-mode],html[data-preset][data-mode] body,html[data-preset][data-mode] .android-shell{touch-action:pan-y;overscroll-behavior-y:auto}
+html[data-preset][data-mode],html[data-preset][data-mode] body{touch-action:pan-y;overscroll-behavior-y:auto}
 html[data-preset][data-mode] .gkd-sheet-backdrop,html[data-preset][data-mode] .android-dialog-backdrop,html[data-preset][data-mode] .announcement-modal-backdrop,html[data-preset][data-mode] .snapshot-import-backdrop,html[data-preset][data-mode] .snapshot-local-delete-backdrop{animation:.32s both aurora-overlay-fade!important}
 html[data-preset][data-mode] .copy-rule-panel-backdrop{animation:.32s both aurora-overlay-fade!important}
 html[data-preset][data-mode] .copy-rule-panel{transition:opacity .4s!important;animation:none!important}

@@ -40,7 +40,19 @@ export interface SnapshotNode {
   attr: SnapshotNodeAttr;
 }
 
+/** 原始快照节点：官方 NullNode 以 nullAttr 代替 attr。 */
+export interface RawSnapshotNode {
+  id: number;
+  pid: number;
+  idQf: boolean | null;
+  textQf: boolean | null;
+  attr?: SnapshotNodeAttr | null;
+  nullAttr?: unknown;
+}
+
 export interface NormalizedSnapshotNode extends SnapshotNode {
+  /** 原始快照节点没有可用属性（官方 NullNode）；内部用空属性占位以保持调用方兼容。 */
+  missingAttr?: boolean;
   children: number[];
 }
 
@@ -56,7 +68,7 @@ export interface RawGkdSnapshot {
   appInfo?: SnapshotAppInfo;
   device?: SnapshotDeviceInfo;
   gkdAppInfo?: SnapshotAppInfo;
-  nodes: SnapshotNode[];
+  nodes: RawSnapshotNode[];
 }
 
 export interface SnapshotDeviceInfo {

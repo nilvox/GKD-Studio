@@ -20,6 +20,8 @@
 .library-url { font-size: 12px; overflow-wrap: anywhere; color: var(--gkd-text-2); }
 .library-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .library-actions .android-button { flex: 1; min-width: 78px; }
+.library-mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.library-mode-tabs .android-button { flex: 1; min-width: 96px; }
 .library-search { display: flex; gap: 8px; align-items: center; color: var(--gkd-primary); }
 .library-app-list { display: grid; gap: 10px; }
 .library-app-button { width: 100%; text-align: left; color: var(--gkd-text); cursor: pointer; gap: 6px; }

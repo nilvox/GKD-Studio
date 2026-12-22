@@ -8,11 +8,18 @@ import {
 } from "../lib/deviceApi";
 import { OFFICIAL_GKD_PACKAGE_ID, isOfficialGkdImportTarget, isSupportedGkdApp } from "../lib/gkdTarget";
 import {
-  inspectLibraryGroup, libraryContentKey, loadLibraryImports, loadLibrarySources,
+  inspectLibraryGlobalGroup, inspectLibraryGroup, libraryContentKey, loadLibraryImports, loadLibrarySources,
   normalizeSubscriptionUrl, prepareLibraryAppend, refreshLibrarySource, saveLibraryImports,
-  saveLibrarySources, searchLibraryApps, selectLibraryGroup, stringifyLibrarySelection,
+  saveLibrarySources, searchLibraryApps, selectLibraryGlobalGroup, selectLibraryGroup,
+  stringifyLibrarySelection,
 } from "../lib/subscriptionLibrary";
-import type { LibraryImportRecord, LibrarySelection, LibrarySource, LibraryTest } from "../types/subscriptionLibrary";
+import type {
+  GlobalLibrarySelection,
+  LibraryImportRecord,
+  LibrarySelection,
+  LibrarySource,
+  LibraryTest,
+} from "../types/subscriptionLibrary";
 import "./SubscriptionLibrary.css";
 
 interface Props {
@@ -39,6 +46,7 @@ export function SubscriptionLibrary(props: Props) {
   const [query, setQuery] = useState("");
   const [groupQuery, setGroupQuery] = useState("");
   const [appId, setAppId] = useState<string | null>(null);
+  const [showGlobals, setShowGlobals] = useState(false);
   useEffect(() => {
     if (!props.active) {
       setAppId(null);
@@ -52,6 +60,20 @@ export function SubscriptionLibrary(props: Props) {
   const apps = useMemo(() => searchLibraryApps(sources, query), [sources, query]);
   const appIndex = useMemo(() => searchLibraryApps(sources, ""), [sources]);
   const selectedApp = appId ? appIndex.find((app) => app.id === appId) : undefined;
+  const globalGroupCount = useMemo(
+    () => sources.reduce((count, source) => count + (source.subscription.globalGroups?.length ?? 0), 0),
+    [sources],
+  );
+  const globalGroupSections = useMemo(() => {
+    if (!props.active || selectedApp || !showGlobals) return [];
+    const keyword = query.trim().toLocaleLowerCase();
+    return sources.flatMap((source) => {
+      const groups = (source.subscription.globalGroups ?? [])
+        .map((raw, index) => ({ raw, index, inspected: inspectLibraryGlobalGroup(raw) }))
+        .filter(({ inspected }) => inspected.name.toLocaleLowerCase().includes(keyword));
+      return groups.length ? [{ source, groups }] : [];
+    });
+  }, [props.active, selectedApp, showGlobals, sources, query]);
   const activeTest = props.tests.find((test) => ["syncing", "testing", "failed"].includes(test.status));
   const busy = Boolean(task) || props.loading;
   const gkdConnected = Boolean(props.client && isSupportedGkdApp(props.client.serverInfo.gkdAppInfo));
@@ -169,6 +191,10 @@ export function SubscriptionLibrary(props: Props) {
   async function importGroup(selection: LibrarySelection) {
     const client = props.client;
     if (!client || !gkdConnected) { showNotice("请先连接 GKD 1.13+ HTTP 服务", true); return; }
+    if (selection.kind !== "app") {
+      showNotice("GKD HTTP 追加接口只支持应用规则组；全局规则组请复制 JSON5 后在本地订阅中导入", true);
+      return;
+    }
     if (savedImports.error) { showNotice(savedImports.error, true); return; }
     const existing = records.find((record) => record.deviceOrigin === client.origin &&
       isOfficialGkdImportTarget(record.targetPackage) && libraryContentKey(record) === libraryContentKey(selection));
@@ -224,7 +250,11 @@ export function SubscriptionLibrary(props: Props) {
       )}
 
       {activeTest && <section className="android-card library-active-test" aria-label="规则库当前测试">
-        <strong>{activeTest.app.name} · {activeTest.app.groups[0].name}</strong>
+        <strong>
+          {activeTest.kind === "global"
+            ? `${activeTest.globalGroup.name} · 全局规则组`
+            : `${activeTest.app.name} · ${activeTest.app.groups[0].name}`}
+        </strong>
         <span>{activeTest.subscriptionName} · v{activeTest.version} · {testStatusLabel(activeTest.status)}</span>
         {activeTest.error && <p className="library-error">{activeTest.error}</p>}
         <div className="library-actions">
@@ -240,6 +270,26 @@ export function SubscriptionLibrary(props: Props) {
           <div className="library-search"><Search size={18} /><input className="android-input" aria-label="搜索应用名或包名" placeholder="输入软件名或包名" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
           <span className="android-muted">{sources.length} 个来源 · {apps.length} 个应用</span>
         </section>
+        <div className="library-mode-tabs" role="tablist" aria-label="规则库类型">
+          <button
+            aria-selected={!showGlobals}
+            className={"android-button" + (!showGlobals ? " android-button-primary" : "")}
+            role="tab"
+            type="button"
+            onClick={() => setShowGlobals(false)}
+          >
+            应用规则
+          </button>
+          <button
+            aria-selected={showGlobals}
+            className={"android-button" + (showGlobals ? " android-button-primary" : "")}
+            role="tab"
+            type="button"
+            onClick={() => setShowGlobals(true)}
+          >
+            全局规则组（{globalGroupCount}）
+          </button>
+        </div>
         <details className="android-card library-sources" open={sources.length === 0}>
           <summary>管理订阅来源（{sources.length}）</summary>
           <form className="library-form" noValidate onSubmit={(event) => { event.preventDefault(); void refresh(link, true); }}>
@@ -259,15 +309,80 @@ export function SubscriptionLibrary(props: Props) {
             </div>
           </div>)}
         </details>
-        {sources.length === 0 && <div className="android-empty library-empty">
+        {!showGlobals && sources.length === 0 && <div className="android-empty library-empty">
           <BookOpen size={22} strokeWidth={1.5} />
           <strong>还没有可浏览的规则</strong>
           <span>添加订阅来源后，应用和规则会显示在这里</span>
         </div>}
-        {sources.length > 0 && apps.length === 0 && <p className="android-empty library-empty">未找到应用</p>}
-        <div className="library-app-list">{apps.map((app) => <button className="android-card library-app-button" key={app.id} title={app.id} type="button" onClick={() => openApp(app.id)}>
+        {!showGlobals && sources.length > 0 && apps.length === 0 && <p className="android-empty library-empty">未找到应用</p>}
+        {!showGlobals && <div className="library-app-list">{apps.map((app) => <button className="android-card library-app-button" key={app.id} title={app.id} type="button" onClick={() => openApp(app.id)}>
           <strong>{app.name}</strong><small>{app.sourceCount} 个来源 · {app.groupCount} 个规则组</small>
-        </button>)}</div>
+        </button>)}</div>}
+        {showGlobals && globalGroupSections.length === 0 && <p className="android-empty library-empty">未找到全局规则组</p>}
+        {showGlobals && globalGroupSections.map(({ source, groups }) => {
+          return <section className="library-source-groups" key={source.url}>
+            <div className="library-source-heading">
+              <strong>{source.subscription.name}</strong>
+              <span className="android-muted">全局规则组</span>
+            </div>
+            {groups.map(({ raw, index, inspected }) => {
+              let selection: GlobalLibrarySelection | undefined;
+              let error = "";
+              try {
+                selection = selectLibraryGlobalGroup(source, raw, index);
+              } catch (cause) {
+                error = cause instanceof Error ? cause.message : "全局规则组无法交付";
+              }
+              const content = selection ? libraryContentKey(selection) : "";
+              const test = selection
+                ? props.tests.find((item) => libraryContentKey(item) === content && item.version === selection.version)
+                : undefined;
+              return <article className="android-card library-group" key={index}>
+                <div className="library-group-title">
+                  <h3>{inspected.name}</h3>
+                  <span>{test ? testStatusLabel(test.status) : "未测试"}</span>
+                </div>
+                {inspected.globalGroup?.desc && <p className="library-description">{inspected.globalGroup.desc}</p>}
+                <div className="library-group-meta">
+                  {inspected.globalGroup && <span>{inspected.globalGroup.rules.length} 条规则</span>}
+                  {inspected.globalGroup?.enable === false && <span>源规则默认禁用</span>}
+                  {inspected.globalGroup?.matchAnyApp === false && <span>仅匹配 apps 中的应用</span>}
+                  {inspected.globalGroup?.matchLauncher === true && <span>包含桌面</span>}
+                  {inspected.globalGroup?.matchSystemApp === true && <span>包含系统应用</span>}
+                </div>
+                {error && <p className="library-error">{error}</p>}
+                {test?.error && <p className="library-error">{test.error}</p>}
+                <div className="library-actions">
+                  <button
+                    className="android-button"
+                    type="button"
+                    disabled={!selection || busy || !gkdConnected}
+                    onClick={() => selection && testGroup(selection)}
+                  >
+                    测试
+                  </button>
+                  <button
+                    className="android-button"
+                    type="button"
+                    disabled={!selection}
+                    onClick={() => selection && void copy(selection)}
+                  >
+                    <ClipboardCopy size={14} />复制
+                  </button>
+                  <button
+                    className="android-button"
+                    disabled
+                    title="GKD HTTP 追加接口只支持应用规则组；全局规则组请复制 JSON5 后在本地订阅中导入"
+                    type="button"
+                  >
+                    需复制导入
+                  </button>
+                </div>
+                <details className="library-raw"><summary>查看规则原文</summary><pre>{JSON5.stringify(raw, null, 2)}</pre></details>
+              </article>;
+            })}
+          </section>;
+        })}
       </>}
 
       {selectedApp && <section className="android-card">

@@ -43,9 +43,21 @@ html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-stage 
 
 html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-title {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.android-workspace-node-stats {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--gkd-muted);
+  font-size: calc(10px * var(--gkd-font-scale, 1));
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-meta strong {
@@ -60,6 +72,10 @@ html:not([data-preset="cyberpunk"]) .android-workspace-shell .android-workspace-
 }
 
 html[data-preset="cyberpunk"] .android-workspace-shell .android-workspace-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   flex: 1 1 auto;
   min-width: 0;
 }

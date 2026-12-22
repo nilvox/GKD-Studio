@@ -1,4 +1,4 @@
-import type { AiFeedbackResult } from "./aiModel";
+import type { AiFeedbackResult } from "../types/aiFeedback";
 
 export type AuthoringFeedbackCategory =
   | "not-triggered"

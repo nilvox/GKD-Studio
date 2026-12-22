@@ -114,10 +114,13 @@ describe("ai model helpers", () => {
     });
 
     expect(config).toEqual({
+      protocol: "openai",
       baseURL: "https://api.example.com/v1",
       apiKey: "sk-demo-secret",
       model: "deepseek-chat",
       temperature: 0.4,
+      topP: 1,
+      extraBodyJson: "",
       timeoutMs: 12000,
       supportsMultimodal: true,
       thinkingLevel: "none",

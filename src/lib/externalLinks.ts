@@ -22,3 +22,25 @@ export function openExternalUrl(url: string): boolean {
     return false;
   }
 }
+
+/**
+ * 安装全局外链点击拦截。
+ * 已被应用内逻辑处理（preventDefault）的点击不再转交浏览器。
+ */
+export function attachExternalLinkInterceptor(
+  doc: Pick<Document, "addEventListener" | "removeEventListener">,
+  openExternal: (url: string) => boolean = openExternalUrl,
+): () => void {
+  function interceptExternalLink(event: MouseEvent): void {
+    if (event.defaultPrevented) return;
+    const target = event.target as Element | null;
+    const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!anchor) return;
+    const href = anchor.getAttribute("href");
+    if (!href || !/^https?:\/\//i.test(href)) return;
+    if (openExternal(href)) event.preventDefault();
+  }
+
+  doc.addEventListener("click", interceptExternalLink);
+  return () => doc.removeEventListener("click", interceptExternalLink);
+}

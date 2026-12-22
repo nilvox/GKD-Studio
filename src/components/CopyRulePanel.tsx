@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { NormalizedSnapshotNode, ParsedGkdSnapshot } from "../types/gkdSnapshot";
 import type { AppRuleDraft } from "../types/ruleDraft";
+import type { GkdIntegerMatcher, GkdStringMatcher } from "../types/ruleDraft";
 import type {
   ComposeContextMode,
   ComposeStep,
@@ -37,6 +38,8 @@ import {
   composeStepHitCount,
   createBackStep,
   createComposeStep,
+  stringifyRuleOutput,
+  type RuleOutputDepth,
 } from "../lib/ruleComposer";
 import { pickNodeAtPoint } from "../lib/nodePicker";
 import { APP_PACKAGE_NAME } from "../data/appMeta";
@@ -154,10 +157,6 @@ function parseUrlText(text: string): string[] {
   )];
 }
 
-const ADVANCED_FIELDS = GKD_RULE_FIELDS.filter((field) =>
-  ["priority", "version", "meta"].includes(field.group),
-);
-
 function nodeLabelText(node: NormalizedSnapshotNode): string {
   return (
     node.attr.text ||
@@ -239,6 +238,266 @@ function NumberTextInput({
         onChange(Number.isFinite(parsed) ? parsed : null);
       }}
     />
+  );
+}
+
+type AdvancedControlValues = {
+  matchDelay?: number | null;
+  forcedTime?: number | null;
+  order?: number | null;
+  priorityTime?: number | null;
+  priorityActionMaximum?: number | null;
+  actionCdKey?: number | null;
+  actionMaximumKey?: number | null;
+  versionCode?: GkdIntegerMatcher | null;
+  versionName?: GkdStringMatcher | null;
+  excludeSnapshotUrls?: string[];
+  scopeKeys?: number[];
+  ignoreGlobalGroupMatch?: boolean;
+};
+
+function listText(values: string[] | undefined): string {
+  return (values ?? []).join("\n");
+}
+
+function parseLines(text: string): string[] | undefined {
+  const values = [...new Set(
+    text.split(/[\n,，]+/g).map((item) => item.trim()).filter(Boolean),
+  )];
+  return values.length > 0 ? values : undefined;
+}
+
+function parseNumberList(text: string): number[] | undefined {
+  const values = [
+    ...new Set(
+      text
+        .split(/[\n,，\s]+/g)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map(Number)
+        .filter(Number.isFinite),
+    ),
+  ];
+  return values.length > 0 ? values : undefined;
+}
+
+function MultilineListInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string[] | undefined;
+  onChange: (value: string[] | undefined) => void;
+  placeholder?: string;
+}) {
+  const [text, setText] = useState(() => listText(value));
+  const [focused, setFocused] = useState(false);
+  const valueKey = listText(value);
+  useEffect(() => {
+    if (!focused) setText(valueKey);
+  }, [focused, valueKey]);
+  return (
+    <textarea
+      rows={2}
+      value={text}
+      placeholder={placeholder}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        setText(valueKey);
+      }}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(parseLines(event.target.value));
+      }}
+    />
+  );
+}
+
+function NumberListInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: number[] | undefined;
+  onChange: (value: number[] | undefined) => void;
+  placeholder?: string;
+}) {
+  const [text, setText] = useState(() => (value ?? []).join(","));
+  const [focused, setFocused] = useState(false);
+  const valueKey = (value ?? []).join(",");
+  useEffect(() => {
+    if (!focused) setText(valueKey);
+  }, [focused, valueKey]);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={text}
+      placeholder={placeholder}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        setText(valueKey);
+      }}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(parseNumberList(event.target.value));
+      }}
+    />
+  );
+}
+
+function AdvancedControlFields({
+  value,
+  onChange,
+  idPrefix,
+  showGroupOnly = false,
+}: {
+  value: AdvancedControlValues;
+  onChange: (patch: Partial<AdvancedControlValues>) => void;
+  idPrefix: string;
+  showGroupOnly?: boolean;
+}) {
+  const numberField = (
+    key: "matchDelay" | "forcedTime" | "order" | "priorityTime"
+      | "priorityActionMaximum" | "actionCdKey" | "actionMaximumKey",
+    label: string,
+    hint: string,
+    min?: number,
+  ) => (
+    <label className="copy-rule-panel-field" key={key} htmlFor={`${idPrefix}-${key}`}>
+      <span>{label} <code>{key}</code></span>
+      <NumberTextInput
+        value={value[key] ?? null}
+        min={min}
+        step={1}
+        inputMode="numeric"
+        onChange={(next) => onChange({ [key]: next })}
+      />
+      <small>{hint}</small>
+    </label>
+  );
+  const versionCode = value.versionCode ?? {};
+  const versionName = value.versionName ?? {};
+  const patchVersionCode = (patch: Partial<GkdIntegerMatcher>) => {
+    const next: GkdIntegerMatcher = { ...versionCode, ...patch };
+    if (next.include && next.include.length === 0) delete next.include;
+    if (next.exclude && next.exclude.length === 0) delete next.exclude;
+    onChange({ versionCode: Object.keys(next).length > 0 ? next : undefined });
+  };
+  const patchVersionName = (patch: Partial<GkdStringMatcher>) => {
+    const next: GkdStringMatcher = { ...versionName, ...patch };
+    if (next.include && next.include.length === 0) delete next.include;
+    if (next.exclude && next.exclude.length === 0) delete next.exclude;
+    if (!next.pattern?.trim()) delete next.pattern;
+    onChange({ versionName: Object.keys(next).length > 0 ? next : undefined });
+  };
+  return (
+    <div className="copy-rule-panel-advanced-grid">
+      <div className="copy-rule-panel-field-grid">
+        {numberField("matchDelay", "匹配延迟", "毫秒；规则被唤醒后等待再查询，空 = 不写", 0)}
+        {numberField("forcedTime", "强制查询窗口", "毫秒；主动查询以兼容 Flutter/WebView，空 = 不写", 0)}
+        {numberField("order", "匹配顺序", "整数；数字越小越先匹配，空 = 不写")}
+        {numberField("priorityTime", "优先级时间窗", "毫秒；窗口内优先匹配，空 = 不写", 0)}
+        {numberField("priorityActionMaximum", "优先级执行次数", "正整数；达到后降为普通规则，空 = 不写", 1)}
+        {numberField("actionCdKey", "共享冷却 key", "整数；引用同作用域内规则 key，空 = 不写")}
+        {numberField("actionMaximumKey", "共享次数 key", "整数；引用同作用域内规则 key，空 = 不写")}
+      </div>
+      <label className="copy-rule-panel-field">
+        <span>排除快照 excludeSnapshotUrls</span>
+        <MultilineListInput
+          value={value.excludeSnapshotUrls}
+          placeholder="每行一个排除快照链接"
+          onChange={(next) => onChange({ excludeSnapshotUrls: next })}
+        />
+      </label>
+      <details className="copy-rule-panel-advanced-sub">
+        <summary>版本限制（versionCode / versionName）</summary>
+        <div className="copy-rule-panel-field-grid">
+          <label className="copy-rule-panel-field">
+            <span>versionCode.include（版本代码列表）</span>
+            <NumberListInput
+              value={versionCode.include}
+              placeholder="例如 100,101"
+              onChange={(next) => patchVersionCode({ include: next })}
+            />
+          </label>
+          <label className="copy-rule-panel-field">
+            <span>versionCode.exclude（排除版本代码）</span>
+            <NumberListInput
+              value={versionCode.exclude}
+              placeholder="例如 99"
+              onChange={(next) => patchVersionCode({ exclude: next })}
+            />
+          </label>
+          <label className="copy-rule-panel-field">
+            <span>versionCode.minimum / maximum</span>
+            <div className="copy-rule-panel-inline-fields">
+              <NumberTextInput
+                value={versionCode.minimum ?? null}
+                placeholder="最小版本代码"
+                onChange={(next) => patchVersionCode({ minimum: next ?? undefined })}
+              />
+              <NumberTextInput
+                value={versionCode.maximum ?? null}
+                placeholder="最大版本代码"
+                onChange={(next) => patchVersionCode({ maximum: next ?? undefined })}
+              />
+            </div>
+          </label>
+          <label className="copy-rule-panel-field">
+            <span>versionName.include / exclude（版本名列表）</span>
+            <MultilineListInput
+              value={versionName.include}
+              placeholder="include：每行一个版本名"
+              onChange={(next) => patchVersionName({ include: next })}
+            />
+            <MultilineListInput
+              value={versionName.exclude}
+              placeholder="exclude：每行一个版本名"
+              onChange={(next) => patchVersionName({ exclude: next })}
+            />
+          </label>
+          <label className="copy-rule-panel-field">
+            <span>versionName.pattern（正则）</span>
+            <input
+              type="text"
+              value={versionName.pattern ?? ""}
+              placeholder="例如 ^8\\."
+              onChange={(event) => patchVersionName({ pattern: event.target.value })}
+            />
+          </label>
+        </div>
+      </details>
+      {showGroupOnly ? (
+        <div className="copy-rule-panel-field-grid">
+          <label className="copy-rule-panel-field">
+            <span>作用域引用 scopeKeys</span>
+            <NumberListInput
+              value={value.scopeKeys}
+              placeholder="引用其它规则组的 key，逗号分隔"
+              onChange={(next) => onChange({ scopeKeys: next })}
+            />
+            <small>将目标规则组的所有规则加入当前组作用域；空 = 不写。独立应用草稿若引用不存在的组会阻止复制。</small>
+          </label>
+          <label className="copy-rule-panel-field">
+            <span>忽略全局匹配 ignoreGlobalGroupMatch</span>
+            <select
+              value={value.ignoreGlobalGroupMatch === true ? "on" : ""}
+              onChange={(event) =>
+                onChange({
+                  ignoreGlobalGroupMatch: event.target.value === "on" ? true : undefined,
+                })
+              }
+            >
+              <option value="">不设置</option>
+              <option value="on">true（阻止匹配同名全局规则组）</option>
+            </select>
+          </label>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -633,6 +892,16 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
         </div>
       ) : null}
 
+      <label className="copy-rule-panel-field copy-rule-panel-field-wide">
+        <span>额外任一命中 anyMatches（每行一个官方选择器）</span>
+        <MultilineListInput
+          value={step.anyMatches ?? undefined}
+          placeholder="可选；留空不写，任一选择器命中即可参与本规则"
+          onChange={(next) => onChange({ anyMatches: next ?? null })}
+        />
+        <small>与 matches 同时存在时，matches 仍决定点击目标；语法错误会在下方校验中阻止复制。</small>
+      </label>
+
       {actionCapability?.supportsPosition ? (
         <p className="copy-rule-panel-note">
           点击坐标 position：可留空，默认使用节点中心（width/2, height/2）。
@@ -944,6 +1213,14 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
             />
             <small>逗号或换行分隔；以 . 开头等价 appId + '.'；留空 = 所有界面</small>
           </label>
+          <label className="copy-rule-panel-field copy-rule-panel-field-wide">
+            <span>排除界面 excludeActivityIds</span>
+            <ActivityIdsField
+              value={step.excludeActivityIds}
+              onChange={(ids) => onChange({ excludeActivityIds: ids })}
+            />
+            <small>命中任一前缀时排除本规则；优先级高于 activityIds，留空 = 不排除</small>
+          </label>
           <label className="copy-rule-panel-field" title={fieldDescription("fastQuery")}>
             <span>
               {fieldLabel("fastQuery")} fastQuery
@@ -977,21 +1254,13 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
         </div>
 
         <details className="copy-rule-panel-advanced">
-          <summary>高级字段（优先级 / 版本 / 备注，折叠）</summary>
-          <p>本面板只生成上方的步骤级字段；需要时可在复制出的 JSON5 里补充这些官方字段。</p>
-          <ul>
-            {ADVANCED_FIELDS.map((field) => (
-              <li key={field.key}>
-                <strong>
-                  {field.label} <code>{field.key}</code>
-                </strong>
-                <span>
-                  {field.type}
-                  {field.unit ? " · " + field.unit : ""} — {field.description}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <summary>高级控制字段（优先级 / 版本 / 排除快照，折叠）</summary>
+          <p>这些字段直接写入当前步骤规则；留空不会生成对应 JSON 键。</p>
+          <AdvancedControlFields
+            value={step}
+            onChange={onChange}
+            idPrefix={`step-${step.id}`}
+          />
         </details>
       </fieldset>
     </div>
@@ -1033,6 +1302,7 @@ export function CopyRulePanel({
   const [groupNameEdited, setGroupNameEdited] = useState(false);
   const [groupDesc, setGroupDesc] = useState("");
   const [groupDescEdited, setGroupDescEdited] = useState(false);
+  const [groupAdvanced, setGroupAdvanced] = useState<AdvancedControlValues>({});
   const [snapshotUrlsText, setSnapshotUrlsText] = useState(() =>
     readComposeText(COMPOSE_SNAPSHOT_URLS_KEY),
   );
@@ -1047,6 +1317,7 @@ export function CopyRulePanel({
   const [triggerSelectorText, setTriggerSelectorText] = useState("");
   const [pickStatus, setPickStatus] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copying" | "ok" | "fail">("idle");
+  const [outputDepth, setOutputDepth] = useState<RuleOutputDepth>("app");
   const lastCopyPointerRef = useRef(0);
   const [showJson, setShowJson] = useState(false);
   const idCounter = useRef(0);
@@ -1102,11 +1373,18 @@ export function CopyRulePanel({
         group: {
           name: effectiveGroupName,
           desc: groupDesc,
+          ...groupAdvanced,
           snapshotUrls: parseUrlText(snapshotUrlsText),
           exampleUrls: parseUrlText(exampleUrlsText),
         },
       }),
-    [snapshot, steps, effectiveGroupName, groupDesc, snapshotUrlsText, exampleUrlsText],
+    [snapshot, steps, effectiveGroupName, groupDesc, groupAdvanced, snapshotUrlsText, exampleUrlsText],
+  );
+  const outputText = useMemo(
+    () => result.json5 && result.draft
+      ? stringifyRuleOutput(result.draft, outputDepth)
+      : "",
+    [result.draft, result.json5, outputDepth],
   );
 
   const stepResultById = useMemo(
@@ -1164,25 +1442,25 @@ export function CopyRulePanel({
   );
   const copyDisabled =
     !result.draft ||
-    !result.json5.trim() ||
+    !outputText.trim() ||
     steps.length === 0 ||
     hasEmptyRule ||
     hasUnsatisfied ||
     copyState === "copying";
   const copyBlockReason = !result.draft
     ? "没有可用步骤，无法生成规则"
-    : !result.json5.trim()
+    : !outputText.trim()
       ? "规则未通过字段校验，暂时不能复制"
       : hasEmptyRule
         ? "有步骤无法生成选择器，请先修正"
         : hasUnsatisfied
           ? "有步骤在当前快照未满足验证，请先修正"
           : "";
-  const draftForTest = result.draft;
+  const draftForTest = result.json5 ? result.draft : null;
 
   useEffect(() => {
     setCopyState("idle");
-  }, [result.json5]);
+  }, [outputText]);
 
   function nextStepId(): string {
     idCounter.current += 1;
@@ -1337,7 +1615,7 @@ export function CopyRulePanel({
     if (copyDisabled) return;
     setCopyState("copying");
     try {
-      const copied = await onCopy(result.json5);
+      const copied = await onCopy(outputText);
       setCopyState(copied ? "ok" : "fail");
       if (copied) {
         window.setTimeout(() => setCopyState("idle"), 1200);
@@ -1624,6 +1902,18 @@ export function CopyRulePanel({
               }}
             />
           </label>
+          <details className="copy-rule-panel-advanced">
+            <summary>规则组级高级控制（优先级 / 版本 / 作用域，折叠）</summary>
+            <p>这些字段写入规则组本身；留空不会生成对应 JSON 键。</p>
+            <AdvancedControlFields
+              value={groupAdvanced}
+              onChange={(patch) =>
+                setGroupAdvanced((current) => ({ ...current, ...patch }))
+              }
+              idPrefix="group"
+              showGroupOnly
+            />
+          </details>
         </section>
 
           <section className="copy-rule-panel-section" aria-label="步骤列表">
@@ -1814,13 +2104,27 @@ export function CopyRulePanel({
           <section className="copy-rule-panel-section" aria-label="预览">
             <div className="copy-rule-panel-section-head">
               <h3>预览</h3>
-              <button
-                type="button"
-                className="copy-rule-panel-button"
-                onClick={() => setShowJson((value) => !value)}
-              >
-                {showJson ? "收起 JSON5" : "展开 JSON5"}
-              </button>
+              <div className="copy-rule-panel-preview-actions">
+                <label className="copy-rule-panel-output-depth">
+                  <span>输出层级</span>
+                  <select
+                    aria-label="复制输出的规则层级"
+                    value={outputDepth}
+                    onChange={(event) => setOutputDepth(event.target.value as RuleOutputDepth)}
+                  >
+                    <option value="app">应用规则（含包名）</option>
+                    <option value="group">规则组</option>
+                    <option value="rule">单条规则（首条）</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="copy-rule-panel-button"
+                  onClick={() => setShowJson((value) => !value)}
+                >
+                  {showJson ? "收起 JSON5" : "展开 JSON5"}
+                </button>
+              </div>
             </div>
             <ul className="copy-rule-panel-preview-steps">
               {steps.map((step, index) => {
@@ -1862,8 +2166,8 @@ export function CopyRulePanel({
               )}
             </div>
             {showJson ? (
-              result.json5 ? (
-                <pre className="copy-rule-panel-json">{result.json5}</pre>
+              outputText ? (
+                <pre className="copy-rule-panel-json">{outputText}</pre>
               ) : (
                 <p className="copy-rule-panel-empty">规则尚未通过校验，没有可复制的 JSON5。</p>
               )

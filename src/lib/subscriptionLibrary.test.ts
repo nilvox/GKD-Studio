@@ -1,10 +1,10 @@
 import JSON5 from "json5";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  LIBRARY_IMPORTS_KEY, LIBRARY_SOURCES_KEY, inspectLibraryGroup, libraryContentKey, loadLibraryImports,
+  LIBRARY_IMPORTS_KEY, LIBRARY_SOURCES_KEY, inspectLibraryGlobalGroup, inspectLibraryGroup, libraryContentKey, loadLibraryImports,
   loadLibrarySources, normalizeSubscriptionUrl, parseLibrarySubscription,
   prepareLibraryAppend, refreshLibrarySource, saveLibraryImports, saveLibrarySources,
-  searchLibraryApps, selectLibraryGroup, stringifyLibrarySelection,
+  searchLibraryApps, selectLibraryGlobalGroup, selectLibraryGroup, stringifyLibrarySelection,
 } from "./subscriptionLibrary";
 import { buildLibraryTestSubscription } from "./subscriptionTesting";
 import type { LibrarySource } from "../types/subscriptionLibrary";
@@ -213,5 +213,104 @@ describe("complete rule group delivery", () => {
     store.setItem(LIBRARY_IMPORTS_KEY, corrupted);
     expect(loadLibraryImports(store)).toMatchObject({ records: [], error: expect.stringContaining("失败") });
     expect(store.getItem(LIBRARY_IMPORTS_KEY)).toBe(corrupted);
+  });
+});
+
+describe("global rule groups and categories", () => {
+  function globalSource(): LibrarySource {
+    return {
+      url: "https://example.com/global.json5",
+      refreshedAt: 100,
+      subscription: parseLibrarySubscription(JSON5.stringify({
+        id: 321,
+        name: "全局来源",
+        version: 1,
+        author: "作者",
+        updateUrl: "https://example.com/global.json5",
+        categories: [{ key: 1, name: "开屏广告", enable: true }],
+        globalGroups: [{
+          key: 9,
+          name: "系统弹窗",
+          matchAnyApp: false,
+          matchLauncher: true,
+          matchSystemApp: true,
+          apps: [{ id: "com.demo", enable: true }],
+          disableIfAppGroupMatch: "应用内规则",
+          rules: [{ key: 10, matches: '[text="关闭"]', actionCd: 1000 }],
+        }],
+      })),
+    };
+  }
+
+  it("parses and preserves globalGroups, categories and subscription metadata", () => {
+    const parsed = parseLibrarySubscription(JSON5.stringify({
+      id: 1,
+      name: "订阅",
+      version: 2,
+      globalGroups: [{ key: 3, name: "全局", rules: "A" }],
+      categories: [{ key: 4, name: "分类", enable: null }],
+      updateUrl: "https://example.com/a.json5",
+      checkUpdateUrl: "https://example.com/v.json5",
+      supportUri: "https://example.com/support",
+    }));
+    expect(parsed.globalGroups).toHaveLength(1);
+    expect(parsed.categories).toEqual([{ key: 4, name: "分类", enable: null }]);
+    expect(parsed.updateUrl).toBe("https://example.com/a.json5");
+    expect(parsed.checkUpdateUrl).toBe("https://example.com/v.json5");
+    expect(parsed.supportUri).toBe("https://example.com/support");
+  });
+
+  it("rejects malformed global groups and categories", () => {
+    const base = { id: 1, name: "订阅", version: 1 };
+    expect(() => parseLibrarySubscription(JSON5.stringify({
+      ...base,
+      globalGroups: [{ key: 1, name: "全局", matchAnyApp: "yes", rules: "A" }],
+    }))).toThrow("matchAnyApp");
+    const externalRef = parseLibrarySubscription(JSON5.stringify({
+      ...base,
+      globalGroups: [{ key: 1, name: "全局", rules: { matches: "A", actionCdKey: 99 } }],
+    }));
+    expect(inspectLibraryGlobalGroup(externalRef.globalGroups?.[0])).toMatchObject({
+      error: expect.stringContaining("引用缺失"),
+    });
+    expect(() => parseLibrarySubscription(JSON5.stringify({
+      ...base,
+      categories: [{ key: 1, name: "分类", enable: "yes" }],
+    }))).toThrow("enable");
+  });
+
+  it("inspects, selects and copies a global rule group without mutation", () => {
+    const original = globalSource();
+    const before = JSON.stringify(original);
+    const inspected = inspectLibraryGlobalGroup(original.subscription.globalGroups?.[0]);
+    expect(inspected.globalGroup).toBeDefined();
+    expect(inspected.name).toBe("系统弹窗");
+    const selected = selectLibraryGlobalGroup(original, original.subscription.globalGroups?.[0], 0);
+    expect(selected.kind).toBe("global");
+    expect(selected.globalGroup.rules).toHaveLength(1);
+    const copied = JSON5.parse(stringifyLibrarySelection(selected));
+    expect(copied).toEqual(selected.globalGroup);
+    expect(JSON.stringify(original)).toBe(before);
+    expect(() => prepareLibraryAppend(selected)).toThrow("全局规则组");
+  });
+
+  it("adds a selected global group to the memory test subscription with a collision-free key", () => {
+    const original = globalSource();
+    const selected = selectLibraryGlobalGroup(original, original.subscription.globalGroups?.[0], 0);
+    const generated: RawSubscriptionDraft = {
+      id: 0, name: "测试", version: 1, author: "local", apps: [],
+      globalGroups: [{
+        key: 9, name: "已有全局组", rules: [{ key: 1, matches: ["B"] }],
+      }],
+    };
+    const testing = buildLibraryTestSubscription(generated, selected);
+    expect(testing.globalGroups).toHaveLength(2);
+    expect(testing.globalGroups?.[1]).toMatchObject({
+      key: 0,
+      enable: true,
+      name: "系统弹窗",
+      rules: [{ key: 10, matches: '[text="关闭"]' }],
+    });
+    expect(generated.globalGroups).toHaveLength(1);
   });
 });

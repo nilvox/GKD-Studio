@@ -1,11 +1,32 @@
 import type { RawSubscriptionDraft } from "./testSubscription";
-import type { LibrarySelection, LibraryTestSubscription, SubscriptionApp } from "../types/subscriptionLibrary";
+import type {
+  LibrarySelection,
+  LibraryTestSubscription,
+  SubscriptionApp,
+  SubscriptionGlobalGroup,
+} from "../types/subscriptionLibrary";
 
 export function buildLibraryTestSubscription(
   generated: RawSubscriptionDraft, selected: LibrarySelection | null,
 ): LibraryTestSubscription {
   const payload: LibraryTestSubscription = JSON.parse(JSON.stringify(generated));
   if (!selected) return payload;
+  if (selected.kind === "global") {
+    const incoming = JSON.parse(JSON.stringify(selected.globalGroup)) as SubscriptionGlobalGroup;
+    const groups = payload.globalGroups ?? [];
+    const keys = new Set(groups.map((item) => item.key));
+    if (keys.has(incoming.key)) {
+      let next = 0;
+      while (keys.has(next)) next++;
+      incoming.key = next;
+    }
+    // 选择校验只允许本地作用域，激活测试副本时启用它。
+    incoming.enable = true;
+    delete incoming.scopeKeys;
+    groups.push(incoming);
+    payload.globalGroups = groups;
+    return payload;
+  }
   const incoming: SubscriptionApp = JSON.parse(JSON.stringify(selected.app));
   const group = incoming.groups[0];
   group.enable = true;

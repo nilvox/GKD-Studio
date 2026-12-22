@@ -5,12 +5,14 @@
 import type { ParsedGkdSnapshot } from "./gkdSnapshot";
 import type {
   AppRuleDraft,
+  GkdIntegerMatcher,
+  GkdStringMatcher,
   RuleDraft,
   RulePosition,
   RuleSwipeArg,
   SelectorValidation,
 } from "./ruleDraft";
-import type { GkdActionName, SelectorTextForm } from "../data/composeCapabilities";
+import type { GkdActionName, SelectorTextForm } from "./composeCapabilities";
 
 /** 选择器上下文范围：仅目标节点 / 与一个上下文节点构成关系 / 两个选择器组成的 conditions 链。 */
 export type ComposeContextMode = "target" | "relation" | "chain";
@@ -47,11 +49,23 @@ export interface ComposeStep {
   returnSelector?: string | null;
   /** 手动编辑的完整选择器；null = 自动生成，空字符串 = 清空（会提示错误）。 */
   selectorOverride?: string | null;
+  /** 官方 anyMatches：任一选择器命中即可作为本规则的额外候选条件。 */
+  anyMatches?: string[] | null;
   ruleName?: string;
   actionDelay?: number | null;
   actionCd?: number | null;
   actionMaximum?: number | null;
   matchTime?: number | null;
+  matchDelay?: number | null;
+  forcedTime?: number | null;
+  order?: number | null;
+  priorityTime?: number | null;
+  priorityActionMaximum?: number | null;
+  actionCdKey?: number | null;
+  actionMaximumKey?: number | null;
+  versionCode?: GkdIntegerMatcher | null;
+  versionName?: GkdStringMatcher | null;
+  excludeSnapshotUrls?: string[];
   resetMatch?: "app" | "activity" | "match" | "";
   activityIds?: string[];
   excludeActivityIds?: string[];
@@ -84,8 +98,27 @@ export interface ComposeGroupOptions {
   name: string;
   desc?: string;
   enable?: boolean;
+  actionDelay?: number;
+  actionCd?: number;
+  matchTime?: number;
+  actionMaximum?: number;
+  matchDelay?: number | null;
+  forcedTime?: number | null;
+  order?: number | null;
+  priorityTime?: number | null;
+  priorityActionMaximum?: number | null;
+  actionCdKey?: number | null;
+  actionMaximumKey?: number | null;
+  fastQuery?: boolean;
+  matchRoot?: boolean;
+  resetMatch?: "app" | "activity" | "match";
+  versionCode?: GkdIntegerMatcher | null;
+  versionName?: GkdStringMatcher | null;
+  scopeKeys?: number[];
+  ignoreGlobalGroupMatch?: boolean;
   /** 匹配界面快照链接，写入每条规则的 snapshotUrls。 */
   snapshotUrls?: string[];
+  excludeSnapshotUrls?: string[];
   /** 规则运行示例链接（截图/GIF），写入每条规则的 exampleUrls。 */
   exampleUrls?: string[];
 }

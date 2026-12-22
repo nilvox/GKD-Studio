@@ -109,12 +109,20 @@ jobs:
             GKD-Studio-*.apk
             update.json
 
+      - name: Prepare release notes
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const announcement = JSON.parse(fs.readFileSync('announcement.json', 'utf8'));
+          fs.writeFileSync('RELEASE_NOTES.md', `# ${announcement.title}\n\n${announcement.content}\n`);
+          NODE
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: GKD 规则工作室 ${{ github.ref_name }}
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
           files: |
             GKD-Studio-*.apk
             update.json

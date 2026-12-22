@@ -477,4 +477,86 @@ describe("swipe rule non-strict (external subscription) validation", () => {
     expect(validation.valid).toBe(false);
     expect(hasIssue(validation, "app.groups[0].rules[0].swipeArg.start", "missing")).toBe(true);
   });
+
+  it("accepts complete official control fields on groups and rules", () => {
+    const validation = validateAppRuleDraft({
+      id: "com.demo",
+      name: "Demo",
+      groups: [{
+        key: 0,
+        name: "g",
+        actionDelay: 100,
+        actionCd: 1000,
+        matchDelay: 50,
+        forcedTime: 10000,
+        order: 2,
+        priorityTime: 3000,
+        priorityActionMaximum: 2,
+        actionCdKey: 11,
+        actionMaximumKey: 12,
+        scopeKeys: [1, 2],
+        ignoreGlobalGroupMatch: true,
+        excludeSnapshotUrls: ["https://i.gkd.li/i/1"],
+        versionCode: { include: [10, 11], exclude: [9], minimum: 8, maximum: 20 },
+        versionName: { include: ["1.0"], exclude: ["0.9"], pattern: "^2\\." },
+        rules: [{
+          key: 0,
+          matches: ['[vid="skip"]'],
+          matchDelay: 50,
+          forcedTime: 10000,
+          order: 2,
+          priorityTime: 3000,
+          priorityActionMaximum: 2,
+          actionCdKey: 11,
+          actionMaximumKey: 12,
+        }],
+      }, {
+        key: 1,
+        name: "g1",
+        rules: [{ key: 0, matches: ['[vid="g1"]'] }],
+      }, {
+        key: 2,
+        name: "g2",
+        rules: [{ key: 0, matches: ['[vid="g2"]'] }],
+      }],
+    }, { strict: true, validateSelectors: false });
+
+    expect(validation.valid).toBe(true);
+  });
+
+  it("rejects invalid advanced numeric controls and malformed version matchers", () => {
+    const validation = validateAppRuleDraft({
+      id: "com.demo",
+      name: "Demo",
+      groups: [{
+        key: 0,
+        name: "g",
+        matchDelay: -1,
+        order: 1.5,
+        priorityActionMaximum: 0,
+        actionCdKey: "x",
+        scopeKeys: [99],
+        rules: [{
+          key: 0,
+          matches: ['[vid="skip"]'],
+          matchDelay: 1.2,
+          actionMaximumKey: 1.2,
+          versionCode: { include: "1" },
+          versionName: { include: [1] },
+        }],
+      }],
+    }, { strict: true, validateSelectors: false });
+
+    expect(validation.valid).toBe(false);
+    expect(hasIssue(validation, "app.groups[0].matchDelay", "type")).toBe(false);
+    expect(hasIssue(validation, "app.groups[0].matchDelay", "value")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].order", "type")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].priorityActionMaximum", "value")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].actionCdKey", "type")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].scopeKeys", "value")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].rules[0].matchDelay", "type")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].rules[0].actionMaximumKey", "type")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].rules[0].versionCode.include", "type")).toBe(true);
+    expect(hasIssue(validation, "app.groups[0].rules[0].versionName.include", "type")).toBe(true);
+  });
 });

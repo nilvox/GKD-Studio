@@ -615,6 +615,59 @@
   font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
 }
 
+.copy-rule-panel-advanced-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.copy-rule-panel-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.copy-rule-panel-output-depth {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.copy-rule-panel-output-depth select {
+  max-width: 132px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 10px;
+}
+
+.copy-rule-panel-advanced-sub {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.copy-rule-panel-advanced-sub summary {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.copy-rule-panel-inline-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
 /* ------------------------------------------------------------------ */
 /* 添加节点                                                            */
 /* ------------------------------------------------------------------ */

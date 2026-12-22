@@ -9,9 +9,17 @@
  */
 import JSON5 from "json5";
 import type { ParsedGkdSnapshot, NormalizedSnapshotNode } from "../types/gkdSnapshot";
-import type { AppRuleDraft, RuleDraft, SelectorValidation } from "../types/ruleDraft";
+import type {
+  AppRuleDraft,
+  AppRuleGroup,
+  GkdIntegerMatcher,
+  GkdStringMatcher,
+  RuleDraft,
+  SelectorValidation,
+} from "../types/ruleDraft";
 import type {
   ComposeInput,
+  ComposeGroupOptions,
   ComposeResult,
   ComposeStep,
   ComposeStepBuildResult,
@@ -47,11 +55,55 @@ function positiveInt(value: number | null | undefined): number | undefined {
   return Math.round(value);
 }
 
+function safeInt(value: number | null | undefined): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (!Number.isFinite(value)) return undefined;
+  return Math.round(value);
+}
+
 function normalizeStringList(value: string[] | undefined): string | string[] | undefined {
   if (!value) return undefined;
   const list = value.map((item) => item.trim()).filter(Boolean);
   if (list.length === 0) return undefined;
   return list.length === 1 ? list[0] : list;
+}
+
+function normalizeStringArray(value: string[] | undefined): string[] | undefined {
+  if (!value) return undefined;
+  const list = value.map((item) => item.trim()).filter(Boolean);
+  return list.length > 0 ? [...new Set(list)] : undefined;
+}
+
+function normalizeIntegerMatcher(
+  value: GkdIntegerMatcher | null | undefined,
+): GkdIntegerMatcher | undefined {
+  if (!value) return undefined;
+  const next: GkdIntegerMatcher = {};
+  const include = value.include?.filter(Number.isFinite);
+  const exclude = value.exclude?.filter(Number.isFinite);
+  if (include?.length) next.include = [...new Set(include)];
+  if (exclude?.length) next.exclude = [...new Set(exclude)];
+  if (typeof value.minimum === "number" && Number.isFinite(value.minimum)) {
+    next.minimum = value.minimum;
+  }
+  if (typeof value.maximum === "number" && Number.isFinite(value.maximum)) {
+    next.maximum = value.maximum;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+function normalizeStringMatcher(
+  value: GkdStringMatcher | null | undefined,
+): GkdStringMatcher | undefined {
+  if (!value) return undefined;
+  const next: GkdStringMatcher = {};
+  const include = normalizeStringArray(value.include);
+  const exclude = normalizeStringArray(value.exclude);
+  const pattern = value.pattern?.trim();
+  if (include) next.include = include;
+  if (exclude) next.exclude = exclude;
+  if (pattern) next.pattern = pattern;
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 /** 面板新建步骤的默认值（选中节点后调用）。 */
@@ -74,6 +126,16 @@ export function createComposeStep(
     actionCd: null,
     actionMaximum: null,
     matchTime: null,
+    matchDelay: null,
+    forcedTime: null,
+    order: null,
+    priorityTime: null,
+    priorityActionMaximum: null,
+    actionCdKey: null,
+    actionMaximumKey: null,
+    versionCode: null,
+    versionName: null,
+    excludeSnapshotUrls: [],
     resetMatch: "",
     activityIds: snapshot.activityId ? [snapshot.activityId] : [],
     excludeActivityIds: [],
@@ -105,6 +167,16 @@ export function createBackStep(id: string): ComposeStep {
     actionCd: null,
     actionMaximum: 1,
     matchTime: null,
+    matchDelay: null,
+    forcedTime: null,
+    order: null,
+    priorityTime: null,
+    priorityActionMaximum: null,
+    actionCdKey: null,
+    actionMaximumKey: null,
+    versionCode: null,
+    versionName: null,
+    excludeSnapshotUrls: [],
     resetMatch: "",
     activityIds: [],
     excludeActivityIds: [],
@@ -289,6 +361,8 @@ export function buildComposeStepRule(
   if (ruleName) rule.name = ruleName;
 
   rule.action = action;
+  const anyMatches = normalizeStringArray(step.anyMatches ?? undefined);
+  if (anyMatches) rule.anyMatches = anyMatches;
 
   if (action === "swipe") {
     if (step.swipeArgOverride) {
@@ -317,6 +391,28 @@ export function buildComposeStepRule(
   if (actionMaximum !== undefined) rule.actionMaximum = actionMaximum;
   const matchTime = nonNegativeInt(step.matchTime);
   if (matchTime !== undefined) rule.matchTime = matchTime;
+  const matchDelay = nonNegativeInt(step.matchDelay);
+  if (matchDelay !== undefined) rule.matchDelay = matchDelay;
+  const forcedTime = nonNegativeInt(step.forcedTime);
+  if (forcedTime !== undefined) rule.forcedTime = forcedTime;
+  const order = safeInt(step.order);
+  if (order !== undefined) rule.order = order;
+  const priorityTime = nonNegativeInt(step.priorityTime);
+  if (priorityTime !== undefined) rule.priorityTime = priorityTime;
+  const priorityActionMaximum = positiveInt(step.priorityActionMaximum);
+  if (priorityActionMaximum !== undefined) {
+    rule.priorityActionMaximum = priorityActionMaximum;
+  }
+  const actionCdKey = safeInt(step.actionCdKey);
+  if (actionCdKey !== undefined) rule.actionCdKey = actionCdKey;
+  const actionMaximumKey = safeInt(step.actionMaximumKey);
+  if (actionMaximumKey !== undefined) rule.actionMaximumKey = actionMaximumKey;
+  const excludeSnapshotUrls = normalizeStringArray(step.excludeSnapshotUrls);
+  if (excludeSnapshotUrls) rule.excludeSnapshotUrls = excludeSnapshotUrls;
+  const versionCode = normalizeIntegerMatcher(step.versionCode);
+  if (versionCode) rule.versionCode = versionCode;
+  const versionName = normalizeStringMatcher(step.versionName);
+  if (versionName) rule.versionName = versionName;
   if (step.resetMatch === "app" || step.resetMatch === "activity" || step.resetMatch === "match") {
     rule.resetMatch = step.resetMatch;
   }
@@ -352,6 +448,35 @@ export function buildComposeStepRule(
   }
 
   return { rule, matches, issues };
+}
+
+function buildGroupFields(group: ComposeGroupOptions): Partial<AppRuleGroup> {
+  const fields: Partial<AppRuleGroup> = {};
+  const assign = <K extends keyof AppRuleGroup>(
+    key: K,
+    value: AppRuleGroup[K] | undefined,
+  ) => {
+    if (value !== undefined) fields[key] = value;
+  };
+  assign("actionDelay", nonNegativeInt(group.actionDelay));
+  assign("actionCd", nonNegativeInt(group.actionCd));
+  assign("matchTime", nonNegativeInt(group.matchTime));
+  assign("actionMaximum", positiveInt(group.actionMaximum));
+  assign("matchDelay", nonNegativeInt(group.matchDelay));
+  assign("forcedTime", nonNegativeInt(group.forcedTime));
+  assign("order", safeInt(group.order));
+  assign("priorityTime", nonNegativeInt(group.priorityTime));
+  assign("priorityActionMaximum", positiveInt(group.priorityActionMaximum));
+  assign("actionCdKey", safeInt(group.actionCdKey));
+  assign("actionMaximumKey", safeInt(group.actionMaximumKey));
+  assign("fastQuery", group.fastQuery);
+  assign("matchRoot", group.matchRoot);
+  assign("resetMatch", group.resetMatch);
+  assign("versionCode", normalizeIntegerMatcher(group.versionCode));
+  assign("versionName", normalizeStringMatcher(group.versionName));
+  assign("scopeKeys", group.scopeKeys);
+  assign("ignoreGlobalGroupMatch", group.ignoreGlobalGroupMatch);
+  return fields;
 }
 
 /** 多步骤 + 组选项 → AppRuleDraft，并返回逐步骤验证与问题。 */
@@ -393,10 +518,16 @@ export function composeAppRuleDraft(input: ComposeInput): ComposeResult {
   const rules = successfulEntries.map((entry) => entry.built.rule);
   const snapshotUrls = (group.snapshotUrls ?? []).map((url) => url.trim()).filter(Boolean);
   const exampleUrls = (group.exampleUrls ?? []).map((url) => url.trim()).filter(Boolean);
-  if (snapshotUrls.length > 0 || exampleUrls.length > 0) {
+  const excludeSnapshotUrls = normalizeStringArray(group.excludeSnapshotUrls);
+  if (snapshotUrls.length > 0 || exampleUrls.length > 0 || excludeSnapshotUrls) {
     for (const rule of rules) {
       if (snapshotUrls.length > 0) rule.snapshotUrls = [...snapshotUrls];
       if (exampleUrls.length > 0) rule.exampleUrls = [...exampleUrls];
+      if (excludeSnapshotUrls) {
+        rule.excludeSnapshotUrls = [
+          ...new Set([...(rule.excludeSnapshotUrls ?? []), ...excludeSnapshotUrls]),
+        ];
+      }
     }
   }
   const stepResults: ComposeStepResult[] = builtEntries.map((entry) => ({
@@ -434,6 +565,7 @@ export function composeAppRuleDraft(input: ComposeInput): ComposeResult {
         name: group.name.trim() || "自动生成",
         ...(group.desc?.trim() ? { desc: group.desc.trim() } : {}),
         ...(group.enable === false ? { enable: false } : {}),
+        ...buildGroupFields(group),
         rules,
       },
     ],
@@ -467,6 +599,24 @@ export function composeAppRuleDraft(input: ComposeInput): ComposeResult {
     : "";
 
   return { draft, steps: stepResults, issues, json5 };
+}
+
+export type RuleOutputDepth = "app" | "group" | "rule";
+
+/** 从同一份已验证草稿输出官方允许的三种层级，避免用户手工截取 JSON5。 */
+export function stringifyRuleOutput(
+  draft: AppRuleDraft,
+  depth: RuleOutputDepth,
+): string {
+  if (depth === "group") {
+    const group = draft.groups[0];
+    return group ? JSON5.stringify(compactSingletonMatches(group), null, 2) : "";
+  }
+  if (depth === "rule") {
+    const rule = draft.groups[0]?.rules[0];
+    return rule ? JSON5.stringify(compactSingletonMatches(rule), null, 2) : "";
+  }
+  return JSON5.stringify(compactSingletonMatches(draft), null, 2);
 }
 
 /** preKeys 跨规则校验：引用存在、非自引用、无环。 */

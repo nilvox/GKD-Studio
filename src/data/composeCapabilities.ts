@@ -11,16 +11,13 @@
 /* 动作 action（官方 9 种，规则级单值）                                  */
 /* ------------------------------------------------------------------ */
 
-export type GkdActionName =
-  | "click"
-  | "clickNode"
-  | "clickCenter"
-  | "longClick"
-  | "longClickNode"
-  | "longClickCenter"
-  | "back"
-  | "swipe"
-  | "none";
+import type {
+  GkdActionName,
+  SelectorTextForm,
+} from "../types/composeCapabilities";
+
+// 兼容旧的导入路径；类型的所有权已经上移到 types 层。
+export type { GkdActionName, SelectorTextForm };
 
 export interface GkdActionCapability {
   value: GkdActionName;
@@ -130,14 +127,6 @@ export function getGkdAction(value: string): GkdActionCapability | undefined {
 /* ------------------------------------------------------------------ */
 /* 选择器文本匹配形式（完整/开头/结尾/包含/正则）                        */
 /* ------------------------------------------------------------------ */
-
-export type SelectorTextForm =
-  | "full"
-  | "startsWith"
-  | "endsWith"
-  | "prefixSuffix"
-  | "contains"
-  | "regex";
 
 export interface SelectorTextFormCapability {
   value: SelectorTextForm;

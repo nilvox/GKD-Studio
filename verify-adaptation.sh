@@ -30,5 +30,6 @@ if bad: raise SystemExit(f'scale animation found: {bad}')
 print('No scale keyframes: OK')
 PY
 pnpm exec tsc -b --pretty false
+node scripts/check-architecture.mjs
 pnpm exec vitest run
 # Build checks are run after vite build by caller

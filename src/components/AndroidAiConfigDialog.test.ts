@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { attachModelPickerEscapeListener } from "./AndroidAiConfigDialog";
-import { formatRedactedAiLogText } from "./AndroidLiteApp";
+import { formatRedactedAiLogText } from "../lib/androidLite/logs";
 
 function createFakeWindowTarget() {
   const listeners = new Map<string, Set<EventListener>>();

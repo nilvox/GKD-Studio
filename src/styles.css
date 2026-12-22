@@ -1950,6 +1950,20 @@ svg {
   font-size: 12px;
 }
 
+.android-ai-config-form textarea.android-input {
+  min-height: 68px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.android-ai-config-form .android-ai-field-hint {
+  color: #8f9cab;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .android-runtime-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -31,7 +31,6 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
-  Star,
   Trash2,
   Wifi,
   WifiOff,
@@ -61,6 +60,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   forwardRef,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -90,6 +90,7 @@ import {
 } from "../lib/androidLiteFlow";
 import { getCandidateGuidance } from "../lib/candidateGuidance";
 import { describeRulePreview } from "../lib/authoringPreview";
+import { getSnapshotNodeStats } from "../lib/nodeStats";
 import { ruleContentKey } from "../lib/candidateIdentity";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { APP_REPO_URL } from "../data/appMeta";
@@ -162,7 +163,6 @@ import {
   buildPresetSwipeDraft,
   detectSwipeAnchor,
   evaluateGkdSwipeArg,
-  normalizeSwipeArgForCompare,
   pixelsToSwipeArg,
 } from "../lib/swipeExpression";
 import {
@@ -212,7 +212,6 @@ import {
   appendAiSessionFeedback,
   buildActiveTestSubscription,
   clearFinishedInlineTestItems,
-  createEmptyInlineRuleTestingState,
   deleteAiSession,
   deleteInlineTestItem,
   endAllInlineTests,
@@ -220,7 +219,6 @@ import {
   findInlineTestItem,
   markInlineTestItemImported,
   markInlineTestItemResult,
-  prunePersistentInlineRuleTestingState,
   removeInlineTestItem,
   restartInlineTestItem,
   setAiSessionCandidates,
@@ -233,6 +231,34 @@ import {
   type InlineRuleTestingState,
   type InlineTestStatus,
 } from "../lib/inlineRuleTesting";
+import { composeSwipeFromGkd } from "../lib/androidLite/swipe";
+import {
+  applyScenarioToCandidates,
+  buildCandidates,
+  getCandidatePrimarySwipeArg,
+  resolveSwipeArgDirection,
+  sameSwipeArg,
+} from "../lib/androidLite/candidates";
+import {
+  loadInlineTestingState,
+  loadSnapshotWorkspaceMemory,
+  saveInlineTestingState,
+  saveSnapshotWorkspaceMemory,
+  type SnapshotWorkspaceMemory,
+} from "../lib/androidLite/storage";
+import {
+  createAiMultimodalImage,
+  createSnapshotThumbnail,
+} from "../lib/androidLite/snapshotImage";
+import {
+  controlKeyForPick,
+  formatCompactContext,
+  formatSnapshotAppName,
+  isInlineItemImported,
+  pointFromControlKey,
+  selectorDisplayIndex,
+  sessionMatchesCurrentAiContext,
+} from "../lib/androidLite/snapshot";
 import { nodeLabel } from "../types/gkdSnapshot";
 import type {
   DeviceSnapshotSummary,
@@ -249,7 +275,6 @@ import type {
   RuleSettings,
   SelectorCandidate,
   SelectorValidation,
-  SwipeDirectionPreset,
   SwipeDraftConfig,
 } from "../types/ruleDraft";
 import { ScreenshotCanvas } from "./ScreenshotCanvas";
@@ -271,9 +296,8 @@ import { CandidateDrawer } from "./CandidateDrawer";
 import { CopyRulePanel } from "./CopyRulePanel";
 import { createComposeStep } from "../lib/ruleComposer";
 import { applyComposeDefaults } from "../lib/composeDefaults";
-import { useSheetResize } from "../lib/useSheetResize";
 import { GKD_ACTION_VALUES } from "../data/composeCapabilities";
-import type { ComposeStep, ComposeSwipeInput } from "../types/ruleComposer";
+import type { ComposeStep } from "../types/ruleComposer";
 import { NodeTreePicker } from "./NodeTreePicker";
 import { NodeInspectorBar } from "./NodeInspectorBar";
 import { SnapshotImportDialog } from "./SnapshotImportDialog";
@@ -282,6 +306,10 @@ import { SnapshotSelectionBar } from "./SnapshotSelectionBar";
 import { ScreenshotRedactDialog } from "./ScreenshotRedactDialog";
 import { ModalLayer } from "./ModalLayer";
 import { SettingsTabView } from "./SettingsTabView";
+import { AndroidLogPage } from "./android/AndroidLogPage";
+import { AndroidTestPage } from "./android/AndroidTestPage";
+import { RuntimeSummary } from "./android/RuntimeSummary";
+import { UsageGuideSheet } from "./android/UsageGuideSheet";
 import {
   AndroidAiConfigDialog,
   type AndroidAiConfigDialogHandle,
@@ -327,9 +355,6 @@ import type { LibrarySelection, LibraryTest } from "../types/subscriptionLibrary
 const CUSTOM_SCENARIO_OPTION_ID = "__custom_scenario__";
 type AndroidMainView = "home" | "library" | "tests" | "settings" | "workspace";
 type AndroidWorkspaceTab = "scene" | "candidates" | "prompt" | "steps" | "ai";
-const INLINE_TESTING_STORAGE_KEY = "gkd-rule-studio-inline-testing";
-const SNAPSHOT_MEMORY_STORAGE_KEY = "gkd-rule-studio-snapshot-memory";
-
 const MAIN_NAV_ITEMS: ReadonlyArray<{
   id: "home" | "library" | "tests" | "settings";
   label: string;
@@ -367,12 +392,6 @@ const ARCHIVED_RELEASE_UI = {
   ruleSnapshotPanel: false,
 } as const;
 
-interface SnapshotWorkspaceMemory {
-  point: NodePoint | null;
-  nodeId?: number;
-  selectedCandidateId: string | null;
-}
-
 const MAIN_TRANSIENT_MS = 2500;
 
 export function AndroidLiteApp() {
@@ -391,6 +410,13 @@ export function AndroidLiteApp() {
   const [view, setView] = useState<AndroidMainView>("home");
   const viewRef = useRef<AndroidMainView>("home");
   viewRef.current = view;
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const mainViewScrollRef = useRef<Record<Exclude<AndroidMainView, "workspace">, number>>({
+    home: 0,
+    library: 0,
+    tests: 0,
+    settings: 0,
+  });
   const [appearance, setAppearance] = useState<ResolvedAppearance>(() => getResolvedAppearance());
   const [appearanceSheetOpen, setAppearanceSheetOpen] = useState(false);
   const [sheetSelectOpen, setSheetSelectOpen] = useState(false);
@@ -904,6 +930,24 @@ export function AndroidLiteApp() {
     void connect();
   }, []);
 
+  function changeMainView(nextView: AndroidMainView): void {
+    const currentView = viewRef.current;
+    const scroller = mainScrollRef.current;
+    if (scroller && currentView !== nextView && currentView !== "workspace") {
+      // 主壳是唯一的页面滚动容器；离开主页面时记录它自己的 scrollTop。
+      mainViewScrollRef.current[currentView] = Math.max(0, scroller.scrollTop);
+    }
+    setView(nextView);
+  }
+
+  useLayoutEffect(() => {
+    // 工作区按快照独立展示，进入时从顶部开始；四个主页面恢复离开前的位置。
+    const scroller = mainScrollRef.current;
+    if (!scroller) return;
+    const nextTop = view === "workspace" ? 0 : mainViewScrollRef.current[view];
+    scroller.scrollTop = nextTop;
+  }, [view]);
+
   useEffect(() => {
     function handlePopState(event: PopStateEvent): void {
       if (!pushedWorkspaceHistoryRef.current) return;
@@ -929,7 +973,7 @@ export function AndroidLiteApp() {
         return;
       }
       if (event.state?.gkdRuleBuilderView === "library" && viewRef.current === "library") {
-        setView("library");
+        changeMainView("library");
         return;
       }
       pushedWorkspaceHistoryRef.current = false;
@@ -948,7 +992,7 @@ export function AndroidLiteApp() {
         closeUpdatePanel: () => setUpdatePanelOpen(false),
         closeAnnouncementModal: () => setAnnouncementModalOpen(false),
       });
-      setView("home");
+      changeMainView("home");
       setMessage(null);
     }
 
@@ -1313,7 +1357,7 @@ export function AndroidLiteApp() {
       });
       setPickResult(null);
       setSelectedCandidateId(null);
-      setView("home");
+      changeMainView("home");
     } else {
       URL.revokeObjectURL(target.screenshotUrl);
     }
@@ -1364,7 +1408,7 @@ export function AndroidLiteApp() {
     clearAiCandidateState();
     clearAllTransientMessages();
     setWorkspaceMode("single");
-    setView("workspace");
+    changeMainView("workspace");
     setActiveTab("scene");
     setRuleSettings((current) => {
       const nextPreset = RULE_SETTINGS_PRESETS.find((item) => item.id === scenarioId);
@@ -2235,7 +2279,7 @@ export function AndroidLiteApp() {
 
     if (canReuseFlow) {
       setWorkspaceMode("flow");
-      setView("workspace");
+      changeMainView("workspace");
       setActiveTab("scene");
       return;
     }
@@ -2270,7 +2314,7 @@ export function AndroidLiteApp() {
       setSelectedCandidateId(firstStep.selectedCandidate?.id ?? null);
       setSelectedSnapshotId(String(firstStep.snapshot.id));
       setWorkspaceMode("flow");
-      setView("workspace");
+      changeMainView("workspace");
       setActiveTab("scene");
       setMessage(null);
     } catch (cause) {
@@ -2366,57 +2410,6 @@ export function AndroidLiteApp() {
     });
   }
 
-
-function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): ComposeSwipeInput {
-  const evalCoord = (value: string | number | undefined): number | null => {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value !== "string") return null;
-    const sw = snapshot.screenWidth || 1;
-    const sh = snapshot.screenHeight || 1;
-    const expr = value
-      .replace(/screenWidth/g, String(sw))
-      .replace(/screenHeight/g, String(sh))
-      .replace(/\bwidth\b/g, String(sw))
-      .replace(/\bheight\b/g, String(sh))
-      .replace(/\s+/g, "");
-    if (!/^[0-9+*/().-]+$/.test(expr)) return null;
-    try {
-      const result = Function("return (" + expr + ")")();
-      return typeof result === "number" && Number.isFinite(result) ? result : null;
-    } catch {
-      return null;
-    }
-  };
-  const coord = (p: typeof raw.start, axis: "x" | "y"): number | null => {
-    const direct = axis === "x" ? p.x ?? p.left : p.y ?? p.top;
-    if (direct !== undefined) return evalCoord(direct);
-    const edge = axis === "x" ? p.right : p.bottom;
-    if (edge === undefined) return null;
-    const value = evalCoord(edge);
-    if (value === null) return null;
-    return (axis === "x" ? snapshot.screenWidth : snapshot.screenHeight) - value;
-  };
-  const x1 = coord(raw.start, "x");
-  const y1 = coord(raw.start, "y");
-  const x2 = coord(raw.end ?? raw.start, "x");
-  const y2 = coord(raw.end ?? raw.start, "y");
-  const duration = Number.isFinite(raw.duration) ? Math.max(1, Math.round(raw.duration)) : 280;
-  if (x1 === null || y1 === null || x2 === null || y2 === null) {
-    return { direction: "up", distancePercent: 60, duration };
-  }
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const horizontal = Math.abs(dx) > Math.abs(dy);
-  const direction: ComposeSwipeInput["direction"] = horizontal
-    ? dx < 0 ? "left" : "right"
-    : dy < 0 ? "up" : "down";
-  const distance = horizontal ? Math.abs(dx) / (snapshot.screenWidth || 1) : Math.abs(dy) / (snapshot.screenHeight || 1);
-  return {
-    direction,
-    distancePercent: Math.round(Math.min(1, Math.max(0.05, distance)) * 100),
-    duration,
-  };
-}
 
   function openComposePanel(candidate: SelectorCandidate): void {
     if (!snapshot) return;
@@ -2630,10 +2623,17 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
     const draft = buildActiveTestSubscription(state);
     const payload = buildLibraryTestSubscription(exportRawSubscription(draft),
       libraryAtStart && ["syncing", "testing", "failed"].includes(libraryAtStart.status) ? libraryAtStart : null);
+    const globalGroupCount = payload.globalGroups?.length ?? 0;
+    const globalRuleCount = (payload.globalGroups ?? []).reduce(
+      (sum, group) => sum + group.rules.length,
+      0,
+    );
     const summary = {
       appCount: payload.apps.length,
       groupCount: payload.apps.reduce((sum, app) => sum + app.groups.length, 0),
-      ruleCount: payload.apps.reduce((sum, app) => sum + app.groups.reduce((n, group) => n + group.rules.length, 0), 0),
+      ruleCount: payload.apps.reduce((sum, app) => sum + app.groups.reduce((n, group) => n + group.rules.length, 0), 0) + globalRuleCount,
+      globalGroupCount,
+      globalRuleCount,
     };
 
     if (summary.ruleCount === 0) {
@@ -4162,7 +4162,7 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
           window.location.href,
         );
       }
-      setView("home");
+      changeMainView("home");
       setMessage(null);
       return;
     }
@@ -4180,7 +4180,7 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
         window.location.href,
       );
     }
-    setView(nextTab);
+    changeMainView(nextTab);
   }
 
   function openAnnouncementPanel(): void {
@@ -4372,7 +4372,7 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
       return;
     }
 
-    setView("home");
+    changeMainView("home");
     setMessage(null);
   }
 
@@ -4479,9 +4479,13 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
     view === "home" && Boolean(client) && selectedSnapshotIds.size > 0;
   const homeOpenMode = resolveAndroidSnapshotOpenMode(selectedSnapshotIds);
   const gkdVersionName = client?.serverInfo.gkdAppInfo?.versionName;
+  const workspaceNodeStats = view === "workspace" && snapshot
+    ? getSnapshotNodeStats(snapshot)
+    : null;
 
   return (
     <main
+      ref={mainScrollRef}
       className={[
         "android-shell",
         view === "workspace" ? "android-workspace-shell" : "gkd-shell-has-nav",
@@ -4836,6 +4840,14 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
           </button>
           <div className="android-workspace-title">
             <strong>{snapshot?.appInfo?.name ?? snapshot?.appId ?? "未加载快照"}</strong>
+            {workspaceNodeStats ? (
+              <small className="android-workspace-node-stats">
+                {workspaceNodeStats.total} 节点 · {workspaceNodeStats.clickable} 可点
+                {workspaceNodeStats.missingAttr > 0
+                  ? ` · ${workspaceNodeStats.missingAttr} 缺失属性`
+                  : ""}
+              </small>
+            ) : null}
           </div>
           <div className="gkd-ws-meta-actions">
             <button
@@ -5692,729 +5704,6 @@ function composeSwipeFromGkd(raw: GkdSwipeArg, snapshot: ParsedGkdSnapshot): Com
         secrets={[aiConfig.apiKey, ...aiProfileStore.profiles.map((profile) => profile.config.apiKey)].filter(Boolean)}
         onClose={closeUserFeedback} />}
     </main>
-  );
-}
-
-function buildCandidates(
-  snapshot: ParsedGkdSnapshot,
-  ruleSettings: RuleSettings,
-  pickResult: NodePickResult,
-  extraFeatureNodes?: NormalizedSnapshotNode[],
-): SelectorCandidate[] {
-  return generateRegionSelectorCandidates({
-    snapshot,
-    ruleSettings,
-    pickResult,
-    extraFeatureNodes,
-  });
-}
-
-function getCandidatePrimarySwipeArg(
-  candidate: AiRuleCandidate,
-): GkdSwipeArg | null {
-  for (const group of candidate.app.groups) {
-    for (const rule of group.rules) {
-      const action = rule.action ?? group.action;
-      const swipeArg =
-        rule.swipeArg !== undefined ? rule.swipeArg : group.swipeArg;
-      if ((action === "swipe" || swipeArg) && swipeArg) return swipeArg;
-    }
-  }
-  return null;
-}
-
-function resolveSwipeArgDirection(
-  swipeArg: GkdSwipeArg,
-  snapshot: ParsedGkdSnapshot,
-  triggerNode: NormalizedSnapshotNode | null,
-): SwipeDirectionPreset {
-  const evaluation = evaluateGkdSwipeArg(
-    swipeArg,
-    buildCoordinateEnv(snapshot, triggerNode),
-  );
-  if (!evaluation.ok || evaluation.isPressOnly) return "custom";
-  return evaluation.direction === "custom" ? "custom" : evaluation.direction;
-}
-
-function sameSwipeArg(first: GkdSwipeArg, second: GkdSwipeArg): boolean {
-  return (
-    JSON.stringify(normalizeSwipeArgForCompare(first)) ===
-    JSON.stringify(normalizeSwipeArgForCompare(second))
-  );
-}
-
-/**
- * 选场景后重算候选，同时保留用户之前手选的卡片（按 matches 匹配）。
- * 单步模式和 flow 模式的每步编辑器都可复用。
- */
-function applyScenarioToCandidates(args: {
-  nextSettings: RuleSettings;
-  snapshot: ParsedGkdSnapshot;
-  pickResult: NodePickResult | null;
-  previousCandidates: SelectorCandidate[];
-  previousSelectedId: string | null;
-  extraFeatureNodes?: NormalizedSnapshotNode[];
-}): {
-  nextCandidates: SelectorCandidate[];
-  nextSelected: SelectorCandidate | null;
-} {
-  if (!args.pickResult) {
-    return { nextCandidates: [], nextSelected: null };
-  }
-  const nextCandidates = buildCandidates(
-    args.snapshot,
-    args.nextSettings,
-    args.pickResult,
-    args.extraFeatureNodes,
-  );
-  const previousSelected = args.previousCandidates.find(
-    (c) => c.id === args.previousSelectedId,
-  );
-  const previousMatchesKey =
-    previousSelected?.rule.matches.join(" && ") ?? null;
-  let nextSelected: SelectorCandidate | null = nextCandidates[0] ?? null;
-  if (previousMatchesKey) {
-    const kept = nextCandidates.find(
-      (c) => c.rule.matches.join(" && ") === previousMatchesKey,
-    );
-    if (kept) nextSelected = kept;
-  }
-  return { nextCandidates, nextSelected };
-}
-
-function loadInlineTestingState(): InlineRuleTestingState {
-  const raw = readMirroredPref(INLINE_TESTING_STORAGE_KEY);
-  if (!raw) return createEmptyInlineRuleTestingState();
-  try {
-    const parsed = JSON.parse(raw) as Partial<InlineRuleTestingState>;
-    if (parsed.version !== 1 || !Array.isArray(parsed.items)) {
-      return createEmptyInlineRuleTestingState();
-    }
-    return prunePersistentInlineRuleTestingState({
-      version: 1,
-      items: parsed.items as InlineRuleTestItem[],
-      aiSessions: Array.isArray(parsed.aiSessions)
-        ? (parsed.aiSessions as InlineAiSession[]).map((session) => ({
-            ...session,
-            source:
-              session.source === undefined && session.title?.startsWith("外部 AI /")
-                ? ("external" as const)
-                : session.source,
-            generation: session.generation ?? 0,
-          }))
-        : [],
-      updatedAt: parsed.updatedAt,
-    });
-  } catch {
-    return createEmptyInlineRuleTestingState();
-  }
-}
-
-function saveInlineTestingState(state: InlineRuleTestingState): void {
-  try {
-    writeMirroredPref(
-      INLINE_TESTING_STORAGE_KEY,
-      JSON.stringify(prunePersistentInlineRuleTestingState(state)),
-    );
-  } catch {
-    // localStorage 满或不可用时仅保留当前会话内存态，避免打断界面交互。
-  }
-}
-
-function loadSnapshotWorkspaceMemory(): Record<string, SnapshotWorkspaceMemory> {
-  const raw = localStorage.getItem(SNAPSHOT_MEMORY_STORAGE_KEY);
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as Record<string, SnapshotWorkspaceMemory>;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed;
-  } catch {
-    return {};
-  }
-}
-
-function saveSnapshotWorkspaceMemory(
-  memory: Record<string, SnapshotWorkspaceMemory>,
-): void {
-  localStorage.setItem(SNAPSHOT_MEMORY_STORAGE_KEY, JSON.stringify(memory));
-}
-
-async function createSnapshotThumbnail(
-  snapshot: ParsedGkdSnapshot,
-): Promise<string | undefined> {
-  return renderScaledSnapshotDataUrl(snapshot, 180, 320, 0.72, null);
-}
-
-async function createAiMultimodalImage(
-  snapshot: ParsedGkdSnapshot,
-  highlightNode: NormalizedSnapshotNode | null,
-): Promise<string | undefined> {
-  return renderScaledSnapshotDataUrl(snapshot, 720, 1280, 0.84, highlightNode);
-}
-
-async function renderScaledSnapshotDataUrl(
-  snapshot: ParsedGkdSnapshot,
-  maxWidth: number,
-  maxHeight: number,
-  quality: number,
-  highlightNode: NormalizedSnapshotNode | null,
-): Promise<string | undefined> {
-  if (typeof document === "undefined") return undefined;
-  if (!snapshot.screenshotUrl?.trim()) return undefined;
-
-  return new Promise((resolve) => {
-    const image = new Image();
-    const src = snapshot.screenshotUrl;
-    if (src && !src.startsWith("blob:") && !src.startsWith("data:")) {
-      image.crossOrigin = "anonymous";
-    }
-    image.onload = () => {
-      try {
-        const ratio = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight, 1);
-        const width = Math.max(1, Math.round(image.naturalWidth * ratio));
-        const height = Math.max(1, Math.round(image.naturalHeight * ratio));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-        if (!context) {
-          resolve(undefined);
-          return;
-        }
-        context.drawImage(image, 0, 0, width, height);
-        if (highlightNode && snapshot.screenWidth > 0 && snapshot.screenHeight > 0) {
-          const sx = width / snapshot.screenWidth;
-          const sy = height / snapshot.screenHeight;
-          const rx = highlightNode.attr.left * sx;
-          const ry = highlightNode.attr.top * sy;
-          const rawWidth =
-            highlightNode.attr.right > highlightNode.attr.left
-              ? highlightNode.attr.right - highlightNode.attr.left
-              : highlightNode.attr.width;
-          const rawHeight =
-            highlightNode.attr.bottom > highlightNode.attr.top
-              ? highlightNode.attr.bottom - highlightNode.attr.top
-              : highlightNode.attr.height;
-          const rw = Math.max(4, rawWidth * sx);
-          const rh = Math.max(4, rawHeight * sy);
-          context.strokeStyle = "#ff3b30";
-          context.lineWidth = Math.max(2, Math.round(3 * ratio));
-          context.strokeRect(rx, ry, rw, rh);
-        }
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      } catch {
-        resolve(undefined);
-      }
-    };
-    image.onerror = () => resolve(undefined);
-    image.src = src;
-  });
-}
-
-function formatSnapshotAppName(snapshot: ParsedGkdSnapshot | null | undefined): string {
-  return snapshot?.appInfo?.name || snapshot?.appId || "未知应用";
-}
-
-function formatCompactContext({
-  appName,
-  nodeId,
-}: {
-  appName?: string;
-  nodeId?: number | string;
-}): { appName: string; nodeLabel: string } {
-  return {
-    appName: appName?.trim() || "未知应用",
-    nodeLabel: nodeId === undefined || nodeId === "" ? "节点 -" : `节点 #${nodeId}`,
-  };
-}
-
-function selectorDisplayIndex(
-  candidates: SelectorCandidate[],
-  candidate: SelectorCandidate,
-): number {
-  const index = candidates.findIndex((item) => item.id === candidate.id);
-  return index >= 0 ? index + 1 : 1;
-}
-
-function controlKeyForPick(
-  snapshot: ParsedGkdSnapshot | null,
-  pickResult: NodePickResult | null,
-): string {
-  if (!snapshot || !pickResult) return "unknown-control";
-  const node = pickResult.pickedNode;
-  return [
-    snapshot.id,
-    node.id,
-    node.attr.id ?? "",
-    node.attr.vid ?? "",
-    `${node.attr.left},${node.attr.top},${node.attr.right},${node.attr.bottom}`,
-  ].join("|");
-}
-
-function sessionMatchesCurrentAiContext(
-  session: InlineAiSession,
-  snapshotId: number | string | undefined,
-  controlKey: string,
-  nodeId?: number | string,
-): boolean {
-  if (!snapshotId) return false;
-  if (String(session.snapshotId ?? "") !== String(snapshotId)) return false;
-  if (controlKey && session.controlKey === controlKey) return true;
-  if (
-    nodeId !== undefined &&
-    nodeId !== "" &&
-    session.nodeId !== undefined &&
-    session.nodeId !== "" &&
-    String(session.nodeId) === String(nodeId)
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function pointFromControlKey(controlKey: string | undefined): NodePoint | null {
-  if (!controlKey) return null;
-  const bounds = controlKey.split("|")[4];
-  if (!bounds) return null;
-  const [left, top, right, bottom] = bounds.split(",").map(Number);
-  if (![left, top, right, bottom].every(Number.isFinite)) return null;
-  return {
-    x: Math.round((left! + right!) / 2),
-    y: Math.round((top! + bottom!) / 2),
-  };
-}
-
-function isInlineItemImported(
-  draft: TestSubscriptionDraft,
-  item: InlineRuleTestItem | null | undefined,
-): boolean {
-  if (!item) return false;
-  if (item.importedAt !== undefined) return true;
-  const rules = item.app.groups.flatMap((group) => group.rules);
-  return (
-    rules.length > 0 &&
-    rules.some((rule) =>
-      wasSelectorImported(draft, rulePrimarySelectorsForCheck(rule), {
-        action: rule.action,
-        swipeArg: rule.swipeArg,
-        position: rule.position,
-      }),
-    )
-  );
-}
-
-export function formatRedactedAiLogText(
-  aiRequestLogs: readonly string[],
-  secrets?: readonly string[],
-): string {
-  return redactSecrets(aiRequestLogs.join("\n"), { secrets });
-}
-
-function AndroidLogPage({
-  debugReportText,
-  aiRequestLogs,
-  aiLogSecrets,
-  onClose,
-  onCopyDebugReport,
-  onClearDebugReport,
-  onCopyAiLogs,
-  onClearAiLogs,
-}: {
-  debugReportText: string;
-  aiRequestLogs: string[];
-  aiLogSecrets?: readonly string[];
-  onClose: () => void;
-  onCopyDebugReport: () => void;
-  onClearDebugReport: () => void;
-  onCopyAiLogs: () => void;
-  onClearAiLogs: () => void;
-}) {
-  const debugLineCount = debugReportText ? debugReportText.split("\n").length : 0;
-  const aiLineCount = aiRequestLogs.length;
-  const aiLogText = formatRedactedAiLogText(aiRequestLogs, aiLogSecrets);
-
-  return (
-    <ModalLayer>
-    <section className="android-manager-page" aria-label="日志">
-      <div className="android-manager-head">
-        <div>
-          <h2>日志</h2>
-          <span>所有日志和报告</span>
-        </div>
-        <button className="android-icon-button" type="button" onClick={onClose}>
-          ×
-        </button>
-      </div>
-
-      <div className="android-manager-body">
-        <div className="android-log-section">
-          <div className="android-section-title">
-            <h2>全局调试报告</h2>
-            <span>{debugLineCount > 0 ? `${debugLineCount} 行` : "无数据"}</span>
-          </div>
-          <p className="android-log-desc">
-            记录所有分类的调试日志：网络 / 快照 / 选点 / 候选 / AI / GKD 同步 / 错误。最长保留 500 条，主要给排查问题用。
-          </p>
-          <div className="android-manager-actions">
-            <button
-              className="android-button android-button-primary"
-              disabled={!debugReportText}
-              type="button"
-              onClick={onCopyDebugReport}
-            >
-              <ClipboardCopy size={14} />
-              复制报告
-            </button>
-            <button
-              className="android-button android-button-danger"
-              type="button"
-              onClick={onClearDebugReport}
-            >
-              清除日志
-            </button>
-          </div>
-          {debugReportText ? (
-            <pre className="debug-report-view">
-              <code>{debugReportText}</code>
-            </pre>
-          ) : (
-            <p className="android-muted">
-              还没有调试日志记录。连接设备、选择快照或生成规则后会产生记录。
-            </p>
-          )}
-        </div>
-
-        <div className="android-log-section">
-          <div className="android-section-title">
-            <h2>AI 请求日志</h2>
-            <span>{aiLineCount > 0 ? `${aiLineCount} 条` : "无数据"}</span>
-          </div>
-          <p className="android-log-desc">
-            只记录 AI 请求 / 响应详情：消息条数、token 估算、多模态回退、超时、错误码。最多 80 条，给排查 AI 调用用。
-          </p>
-          <div className="android-manager-actions">
-            <button
-              className="android-button android-button-primary"
-              disabled={aiLineCount === 0}
-              type="button"
-              onClick={onCopyAiLogs}
-            >
-              <ClipboardCopy size={14} />
-              复制
-            </button>
-            <button
-              className="android-button android-button-danger"
-              type="button"
-              onClick={onClearAiLogs}
-            >
-              清空
-            </button>
-          </div>
-          {aiLineCount > 0 ? (
-            <pre className="debug-report-view">
-              <code>{aiLogText}</code>
-            </pre>
-          ) : (
-            <p className="android-muted">
-              还没有 AI 请求日志。在工作区配好 AI 模型后，生成 AI 规则会产生记录。
-            </p>
-          )}
-        </div>
-      </div>
-    </section>
-    </ModalLayer>
-  );
-}
-
-function AndroidTestPage({
-  aiSessions,
-  embedded = false,
-  importingItemIds,
-  items,
-  loading,
-  syncError,
-  testSubscription,
-  onClearFinished,
-  onClose,
-  onDelete,
-  onEnd,
-  onEndAll,
-  onImport,
-  onMark,
-  onRestart,
-  onRetrySync,
-  onFeedback,
-}: {
-  aiSessions: InlineAiSession[];
-  embedded?: boolean;
-  importingItemIds: Set<string>;
-  items: InlineRuleTestItem[];
-  loading: boolean;
-  syncError: string | null;
-  testSubscription: TestSubscriptionDraft;
-  onClearFinished: () => void;
-  onClose: () => void;
-  onDelete: (itemId: string) => void;
-  onEnd: (itemId: string) => void;
-  onEndAll: () => void;
-  onImport: (item: InlineRuleTestItem) => void;
-  onMark: (
-    itemId: string,
-    status: Exclude<InlineTestStatus, "idle" | "testing">,
-  ) => void;
-  onRestart: (itemId: string) => void;
-  onRetrySync: () => void;
-  onFeedback: (item: InlineRuleTestItem) => void;
-}) {
-  const sessionMap = useMemo(
-    () => new Map(aiSessions.map((session) => [session.id, session])),
-    [aiSessions],
-  );
-  const activeItems = items.filter((item) => item.status === "testing");
-  const finishedCount = items.length - activeItems.length;
-  const importableCount = items.filter(
-    (item) => item.canImport && !isInlineItemImported(testSubscription, item),
-  ).length;
-  const hasSwipeRule = items.some((item) =>
-    item.app.groups.some((group) =>
-      Boolean(group.action === "swipe" || group.swipeArg) ||
-      group.rules.some(
-        (rule) =>
-          (rule.action ?? group.action) === "swipe" ||
-          Boolean(rule.swipeArg ?? group.swipeArg),
-      ),
-    ),
-  );
-
-  return (
-    <section
-      aria-label="当前测试"
-      aria-modal={embedded ? undefined : "true"}
-      className={embedded ? "gkd-tests-embedded" : "android-manager-page"}
-      role={embedded ? undefined : "dialog"}
-    >
-      <div className={embedded ? "gkd-tests-embedded-head" : "android-manager-head"}>
-        <div>
-          <h2>当前测试</h2>
-          <span>
-            正在测试 {activeItems.length} 条 / 已完成 {finishedCount} 条 / 可导入 {importableCount} 条
-          </span>
-        </div>
-        {!embedded && (
-          <button
-            aria-label="关闭当前测试"
-            className="android-icon-button"
-            type="button"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        )}
-      </div>
-      <div className="android-manager-body android-test-manager-body">
-        {hasSwipeRule && (
-          <p className="gkd-swipe-hint">{GKD_SWIPE_TRAJECTORY_HINT}</p>
-        )}
-        {syncError && (
-          <div className="android-ai-warning inline-test-sync-error" role="alert">
-            <span>{syncError}</span>
-            <button
-              className="android-button android-button-primary"
-              disabled={loading}
-              type="button"
-              onClick={onRetrySync}
-            >
-              <RefreshCw size={14} />
-              重试同步 GKD
-            </button>
-          </div>
-        )}
-        {items.length > 0 && (
-          <div className="android-manager-actions">
-            <button
-              className="android-button"
-              disabled={loading || activeItems.length === 0}
-              type="button"
-              onClick={onEndAll}
-            >
-              全部结束测试 ({activeItems.length})
-            </button>
-            <button
-              className="android-button android-button-danger"
-              disabled={loading || finishedCount === 0}
-              type="button"
-              onClick={onClearFinished}
-            >
-              清理已完成/无效 ({finishedCount})
-            </button>
-          </div>
-        )}
-        {items.length > 0 ? (
-          <div className="inline-test-list manager">
-          {items.map((item) => {
-            const context = formatCompactContext(item);
-            const session = item.aiSessionId ? sessionMap.get(item.aiSessionId) : undefined;
-            const roundNumber = item.generation ?? session?.generation;
-            const isOutdatedRound = Boolean(
-              session &&
-                item.generation !== undefined &&
-                session.generation > item.generation,
-            );
-            const imported = isInlineItemImported(testSubscription, item);
-            const isImporting = importingItemIds.has(item.id);
-            const selectors = item.app.groups.flatMap((group) =>
-              group.rules.flatMap((rule) => rulePrimarySelectorsForCheck(rule)),
-            );
-            const sourceBadge =
-              item.source === "ai-candidate"
-                ? `${session?.source === "external" ? "外部 AI" : "内置 AI"}${
-                    roundNumber && roundNumber > 0 ? ` · 第 ${roundNumber} 轮` : ""
-                  }`
-                : item.mode === "flow"
-                  ? "多步流程"
-                  : `本地候选${item.selectorIndex !== undefined ? ` #${item.selectorIndex}` : ""}`;
-
-            return (
-              <div
-                key={item.id}
-                className={[
-                  "inline-test-item",
-                  "manager",
-                  isOutdatedRound ? "inline-test-item-outdated" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <span className="android-session-row-thumb">
-                  {item.thumbnailUrl ? (
-                    <img alt="" src={item.thumbnailUrl} />
-                  ) : (
-                    <ListChecks size={17} />
-                  )}
-                </span>
-                <span className="inline-test-main">
-                  <span className="inline-test-title-row">
-                    <strong>{context.appName}</strong>
-                    <span className="status-badge neutral">{sourceBadge}</span>
-                    {isOutdatedRound && (
-                      <span className="status-badge medium">旧轮次</span>
-                    )}
-                    {syncError && item.status === "testing" && (
-                      <span className="status-badge high">待同步 GKD</span>
-                    )}
-                    {imported && (
-                      <span className="status-badge success">已导入</span>
-                    )}
-                  </span>
-                  <small>
-                    {item.title} · {context.nodeLabel}
-                    {item.summary ? ` · ${item.summary}` : ""}
-                  </small>
-                  {selectors[0] && (
-                    <code className="inline-test-selector-preview">
-                      {selectors[0]}
-                    </code>
-                  )}
-                </span>
-                <span className={`inline-test-status status-${item.status}`}>
-                  {inlineStatusLabel(item.status)}
-                </span>
-                <div className="inline-test-actions">
-                  {item.status === "testing" ? (
-                    <>
-                      <button
-                        className="primary"
-                        disabled={loading}
-                        type="button"
-                        onClick={() => onMark(item.id, "valid")}
-                      >
-                        有效
-                      </button>
-                      <button
-                        disabled={loading}
-                        type="button"
-                        onClick={() => onMark(item.id, "invalid")}
-                      >
-                        无效
-                      </button>
-                      <button
-                        disabled={loading}
-                        type="button"
-                        onClick={() => onEnd(item.id)}
-                      >
-                        结束测试
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        disabled={loading}
-                        type="button"
-                        onClick={() => onRestart(item.id)}
-                      >
-                        重新测试
-                      </button>
-                      {item.status !== "valid" && (
-                        <button
-                          disabled={loading}
-                          type="button"
-                          onClick={() => onMark(item.id, "valid")}
-                        >
-                          标为有效
-                        </button>
-                      )}
-                      {item.status !== "invalid" && item.status !== "mistouch" && (
-                        <button
-                          disabled={loading}
-                          type="button"
-                          onClick={() => onMark(item.id, "invalid")}
-                        >
-                          标为无效
-                        </button>
-                      )}
-                      <button
-                        disabled={!item.canImport || imported || isImporting || loading || Boolean(syncError)}
-                        title={
-                          syncError
-                            ? "测试状态尚未同步到 GKD，请先点击上方重试同步 GKD"
-                            : undefined
-                        }
-                        type="button"
-                        onClick={() => onImport(item)}
-                      >
-                        {imported ? "已导入" : isImporting ? "导入中…" : "导入"}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    disabled={loading}
-                    type="button"
-                    onClick={() => onFeedback(item)}
-                  >
-                    反馈
-                  </button>
-                  <button
-                    className="danger"
-                    disabled={loading}
-                    type="button"
-                    onClick={() => onDelete(item.id)}
-                  >
-                    删除
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          </div>
-        ) : (
-          <div className="android-empty gkd-tests-empty">
-            <ListChecks size={22} strokeWidth={1.6} />
-            <strong>暂无测试记录</strong>
-            <span>在规则库或工作区将规则加入测试后，可在此标记有效/无效并导入到 GKD</span>
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -8043,35 +7332,6 @@ function formatCandidateAction(candidate: SelectorCandidate): string {
   return parts.length ? parts.join(" / ") : "默认点击";
 }
 
-function RuntimeSummary({ settings }: { settings: RuleSettings }) {
-  const swipeResolved =
-    settings.action === "swipe"
-      ? resolveSwipeDraftToArg(settings.swipeDraft)
-      : null;
-  return (
-    <div className="android-runtime-grid">
-      {settings.action === "swipe" && (
-        <span>
-          {swipeResolved?.ok
-            ? `滑动（${formatSwipeSummary(swipeResolved.swipeArg)}）`
-            : "滑动（轨迹待修正）"}
-        </span>
-      )}
-      {settings.action === "swipe" &&
-        settings.actionDelay !== null &&
-        settings.actionDelay !== undefined && (
-          <span>delay: {settings.actionDelay}</span>
-        )}
-      <span>group: {settings.groupName || "-"}</span>
-      <span>activity: {settings.activityIds || "留空"}</span>
-      <span>matchTime: {settings.matchTime ?? "留空"}</span>
-      <span>max: {settings.actionMaximum ?? "留空"}</span>
-      <span>cd: {settings.actionCd ?? "留空"}</span>
-      <span>reset: {settings.resetMatch || "留空"}</span>
-    </div>
-  );
-}
-
 function reconcileActivity(
   current: RuleSettings,
   previousSnapshot: ParsedGkdSnapshot | null,
@@ -8088,72 +7348,4 @@ function reconcileActivity(
 /** 取 Activity 路径最后两段用于短展示；桌面/系统界面快照的 activityId 可能为 null。 */
 function shortActivity(activityId: string | null | undefined): string {
   return activityId?.split(".").slice(-2).join(".") ?? "未知页面";
-}
-
-
-const USAGE_GUIDE_STEPS = [
-  { icon: Smartphone, title: "1. 连接 GKD", body: "首页填写 GKD 的 HTTP 服务地址（例如 127.0.0.1:8888），点连接后等待设备快照列表出现。" },
-  { icon: ListChecks, title: "2. 选择快照", body: "在「设备快照」里勾选一条；点「打开工作区（单步）」进入画布。多选后可以打开多步流程。" },
-  { icon: BookOpen, title: "3. 选点与候选", body: "在截图上点要操作的控件，右侧会生成候选 selector。可以组装单步规则，也可以查看全部候选。" },
-  { icon: Star, title: "4. 测试与复制", body: "组装面板里可复制规则、推入测试；测试记录在「测试」页。规则确认后再导入 GKD。" },
-  { icon: Settings, title: "5. 外观与设置", body: "设置里可切换主题、字号、AI 配置和 GKD 支持能力速查。" },
-];
-
-function UsageGuideSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { panelRef, panelStyle, handleProps } = useSheetResize(open);
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <ModalLayer>
-    <div className="gkd-sheet-backdrop" role="presentation" onClick={onClose}>
-      <section
-        ref={panelRef}
-        style={panelStyle}
-        aria-label="使用说明"
-        aria-modal="true"
-        className="gkd-sheet-panel usage-guide-sheet"
-        role="dialog"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div
-          className="gkd-sheet-handle sheet-resize-handle"
-          aria-hidden="true"
-          {...handleProps}
-        />
-        <div className="gkd-sheet-head">
-          <div>
-            <h2>使用说明</h2>
-            <p>从连接 GKD 到生成并测试规则</p>
-          </div>
-          <button aria-label="关闭使用说明" className="android-icon-button" type="button" onClick={onClose}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="usage-guide-list">
-          {USAGE_GUIDE_STEPS.map(({ icon: Icon, title, body }) => (
-            <div className="usage-guide-step" key={title}>
-              <span className="usage-guide-icon" aria-hidden="true"><Icon size={18} /></span>
-              <div>
-                <strong>{title}</strong>
-                <p>{body}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="usage-guide-foot">
-          提示：截图和节点数据只在本机处理；复制规则后请先在 GKD 中测试，确认无误再导入。
-        </p>
-      </section>
-    </div>
-    </ModalLayer>
-  );
 }

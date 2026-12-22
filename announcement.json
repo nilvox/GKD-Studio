@@ -1,11 +1,11 @@
 {
-  "id": "ann-20261221-gkdstudio-029",
+  "id": "ann-20261222-gkdstudio-030",
   "enabled": true,
-  "title": "GKD 规则工作室 v0.2.9 已发布",
-  "content": "GKD 规则工作室 v0.2.9 现已发布。\n\n这是基于上游 v0.2.9 独立维护的增强版本，保留原有规则生成、快照导入、规则库与测试流程，并加入本项目的界面与使用体验优化。\n\n本次版本：\n• 四页面视觉层级、间距、字号与触控区域统一精修\n• 启动页使用品牌深紫底与应用图标，避免进入应用前出现系统默认底色\n• 底栏改为实底，四个入口更清晰，修复内容穿透与遮挡观感\n• 主题布局与颜色分层，保留第九版宽松布局，同时让各主题使用自己的配色\n• 更新检查、公告、关于页与下载地址全部指向本项目仓库\n\n安装与使用教程请查看项目 README。",
-  "type": "notice",
+  "title": "GKD 规则工作室 v0.3.0 已发布",
+  "content": "GKD 规则工作室 v0.3.0 现已发布。本版本在 v0.2.9 基础上汇总了今天的全部改动：\n\n【规则字段与编辑】\n• 补齐官方规则/规则组高级控制字段：matchDelay、forcedTime、order、priorityTime、priorityActionMaximum、actionCdKey、actionMaximumKey、versionCode、versionName、excludeSnapshotUrls、scopeKeys、ignoreGlobalGroupMatch 等\n• 规则组装面板可编辑高级字段、anyMatches、excludeActivityIds、scopeKeys、版本限制与排除快照\n• 修复 matchDelay 非负整数校验，补全高级字段类型、范围与引用校验\n• 规则复制支持 App / 规则组 / 单条规则三种输出层级\n• 生成结果必须通过字段校验后才允许复制或进入测试\n\n【节点审查与快照】\n• 工作区标题显示节点总数、可点击节点数、缺失属性节点数\n• 节点树支持全屏 / 零尺寸 / 缺失属性节点切换显示\n• 新增节点完整属性详情面板，可查看官方节点属性、idQf/textQf 和选择器\n• 官方 nullAttr / 缺失属性节点快照兼容\n• 快照缺失属性节点保留树位置，不再导致解析失败\n\n【全局规则与规则库】\n• 订阅模型补齐 globalGroups、categories、updateUrl、checkUpdateUrl、supportUri\n• 规则库新增应用规则 / 全局规则组切换，支持全局组测试与复制\n• 全局规则组支持内存测试订阅与复制导入，追加接口不支持时明确提示，避免假导入\n• 修复跨组引用在订阅解析阶段被误判为非法的问题\n• 修复 scopeKeys 单值简写漏检问题\n\n【AI 规则生成】\n• 新增 Anthropic 原生协议支持：/messages、x-api-key、system 拆分、图片块、thinking budget、响应解析\n• 新增 Top P 与自定义请求参数 JSON\n• AI 提示词强化：可点击层规则、最短稳定路径、唯一性、误触面、动态文本、失败诊断矩阵、信息不足不硬造规则\n• 适配新增高级字段与引用约束\n\n【界面与交互】\n• 修复工作区返回主页滚动位置丢失：主壳成为唯一滚动容器，主页 / 规则库 / 测试 / 设置分别保存滚动位置\n• 修复弹层打开时背景主壳穿透滚动\n• 修复公告“检查并更新”误开浏览器，内部更新入口不再走外链拦截\n• 修复异常外链点击拦截，保留默认已处理的点击事件\n• 优化工作区标题、节点树、规则面板、规则库和弹层样式\n\n【架构与质量】\n• 拆分 AndroidLiteApp 主壳，新增 src/components/android/ 与 src/lib/androidLite/ 模块\n• 新增分层架构自动检查 scripts/check-architecture.mjs 并接入验证流程\n• 打破 aiModel 与 authoringFeedback 循环依赖，调整类型 / 数据 / 工具层边界\n• 滑动预设生成逻辑上移，新增 swipePresetDraft 模块\n• 新增公告、外链、节点统计、规则高级字段、AI 协议等测试\n\n安装与使用教程请查看项目 README。",
+  "type": "update",
   "forced": false,
-  "actionUrl": "https://github.com/nilvox/GKD-Studio/releases/tag/v0.2.9",
+  "actionUrl": "https://github.com/nilvox/GKD-Studio/releases/tag/v0.3.0",
   "actionText": "检查并更新",
-  "updatedAt": "2026-12-21 14:20:00"
+  "updatedAt": "2026-12-22 22:30:00"
 }

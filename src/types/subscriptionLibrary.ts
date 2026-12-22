@@ -8,6 +8,12 @@ export interface SubscriptionRule {
   [field: string]: unknown;
 }
 
+export interface SubscriptionGlobalApp {
+  id: string;
+  enable?: boolean;
+  [field: string]: unknown;
+}
+
 export interface SubscriptionGroup {
   key: number;
   name: string;
@@ -15,6 +21,28 @@ export interface SubscriptionGroup {
   enable?: boolean;
   rules: SubscriptionRule[];
   [field: string]: unknown;
+}
+
+export interface SubscriptionGlobalRule extends SubscriptionRule {
+  matchAnyApp?: boolean;
+  matchLauncher?: boolean;
+  matchSystemApp?: boolean;
+  apps?: SubscriptionGlobalApp[];
+}
+
+export interface SubscriptionGlobalGroup extends SubscriptionGroup {
+  rules: SubscriptionGlobalRule[];
+  matchAnyApp?: boolean;
+  matchLauncher?: boolean;
+  matchSystemApp?: boolean;
+  apps?: SubscriptionGlobalApp[];
+  disableIfAppGroupMatch?: string;
+}
+
+export interface SubscriptionCategory {
+  key: number;
+  name: string;
+  enable?: boolean | null;
 }
 
 export interface SubscriptionApp {
@@ -41,20 +69,36 @@ export interface LibrarySource {
     version: number;
     author?: string;
     apps: LibraryApp[];
+    globalGroups?: SubscriptionGlobalGroup[];
+    categories?: SubscriptionCategory[];
+    updateUrl?: string;
+    checkUpdateUrl?: string;
+    supportUri?: string;
     [field: string]: unknown;
   };
 }
 
-export interface LibrarySelection {
+export interface LibrarySelectionBase {
   id: string;
   sourceUrl: string;
   subscriptionId: number;
   subscriptionName: string;
   version: number;
+}
+
+export interface AppLibrarySelection extends LibrarySelectionBase {
+  kind: "app";
   app: SubscriptionApp;
 }
 
-export interface LibraryImportRecord extends LibrarySelection {
+export interface GlobalLibrarySelection extends LibrarySelectionBase {
+  kind: "global";
+  globalGroup: SubscriptionGlobalGroup;
+}
+
+export type LibrarySelection = AppLibrarySelection | GlobalLibrarySelection;
+
+export interface LibraryImportRecord extends AppLibrarySelection {
   complete?: boolean;
   importedAt: number;
   deviceOrigin: string;
@@ -63,10 +107,10 @@ export interface LibraryImportRecord extends LibrarySelection {
   submittedApp: SubscriptionApp;
 }
 
-export interface LibraryTest extends LibrarySelection {
+export type LibraryTest = LibrarySelection & {
   status: "syncing" | "testing" | "ended" | "valid" | "invalid" | "failed";
   error?: string;
-}
+};
 
 export interface LibraryTestSubscription {
   id: number;
@@ -74,4 +118,5 @@ export interface LibraryTestSubscription {
   version: number;
   author: string;
   apps: SubscriptionApp[];
+  globalGroups?: SubscriptionGlobalGroup[];
 }

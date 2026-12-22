@@ -4,7 +4,7 @@
  * 所有会遮挡主界面的弹层都通过这里挂到 #app-modal-root：
  * 1. 弹层位于 React 应用根节点之外，不受工作区/画布/底栏的 stacking context 影响；
  * 2. 打开期间主应用 #root 进入 inert，并在旧 WebView 上降级为 pointer-events:none；
- * 3. 同时锁定根滚动并恢复原值，杜绝点击穿透与滚动穿透；
+ * 3. 锁定根文档与主壳滚动并恢复原值，杜绝点击穿透与滚动穿透；
  * 4. 弹层仍位于 <html data-preset data-mode> 下，主题 Token 与明暗模式照常继承。
  */
 import {
@@ -23,6 +23,9 @@ interface IsolationSnapshot {
   bodyOverflow: string;
   htmlOverscroll: string;
   bodyOverscroll: string;
+  appScroller: HTMLElement | null;
+  appOverflowY: string;
+  appScrollTop: number;
 }
 
 let activeModalLayers = 0;
@@ -33,6 +36,7 @@ function acquireModalIsolation(): () => void {
     const root = document.getElementById("root");
     const html = document.documentElement;
     const body = document.body;
+    const appScroller = document.querySelector<HTMLElement>(".android-shell");
     isolationSnapshot = {
       root,
       rootPointerEvents: root?.style.pointerEvents ?? "",
@@ -44,6 +48,9 @@ function acquireModalIsolation(): () => void {
       bodyOverflow: body.style.overflow,
       htmlOverscroll: html.style.overscrollBehavior,
       bodyOverscroll: body.style.overscrollBehavior,
+      appScroller,
+      appOverflowY: appScroller?.style.overflowY ?? "",
+      appScrollTop: appScroller?.scrollTop ?? 0,
     };
     if (root) {
       root.style.pointerEvents = "none";
@@ -55,6 +62,7 @@ function acquireModalIsolation(): () => void {
     html.style.overscrollBehavior = "none";
     body.style.overflow = "hidden";
     body.style.overscrollBehavior = "none";
+    if (appScroller) appScroller.style.overflowY = "hidden";
   }
   activeModalLayers += 1;
 
@@ -80,6 +88,10 @@ function acquireModalIsolation(): () => void {
     body.style.overflow = snapshot.bodyOverflow;
     html.style.overscrollBehavior = snapshot.htmlOverscroll;
     body.style.overscrollBehavior = snapshot.bodyOverscroll;
+    if (snapshot.appScroller) {
+      snapshot.appScroller.style.overflowY = snapshot.appOverflowY;
+      snapshot.appScroller.scrollTop = snapshot.appScrollTop;
+    }
   };
 }
 
