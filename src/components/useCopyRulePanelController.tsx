@@ -2,18 +2,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GlobalScopeValues } from "./GlobalScopeFields";
 import type { MouseEvent } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import type { NormalizedSnapshotNode } from "../types/gkdSnapshot";
 import type { ComposeStep } from "../types/ruleComposer";
-import { GKD_TEXT_FORMS, getGkdAction } from "../data/composeCapabilities";
+import { GKD_TEXT_FORMS } from "../data/composeCapabilities";
 import { applyComposeDefaults, saveComposeDefaults } from "../lib/composeDefaults";
 import { useSheetResize } from "./hooks/useSheetResize";
-import { composeAppRuleDraft, composeGlobalRuleGroup, composeStepHitCount, createBackStep, createComposeStep, stringifyRuleOutput, stringifyGlobalRuleOutput, type RuleOutputDepth } from "../lib/ruleComposer";
+import { composeAppRuleDraft, composeGlobalRuleGroup, createBackStep, createComposeStep, stringifyRuleOutput, stringifyGlobalRuleOutput, type RuleOutputDepth } from "../lib/ruleComposer";
 import type { ComposeRuleScope } from "../types/ruleComposer";
 import { pickNodeAtPoint } from "../lib/nodePicker";
 import { parseUrlText } from "../lib/composePanelText";
-import { AdvancedControlValues, COMPOSE_EXAMPLE_URLS_KEY, COMPOSE_SNAPSHOT_URLS_KEY, CopyRulePanelProps, NODE_LIST_LIMIT, SCENARIOS, VALIDATION_LABELS, nodeLabelText, nodeSearchText, readComposeText } from "./copyRulePanelShared";
-import { StepEditor } from "./copyRulePanelStepEditor";
+import { AdvancedControlValues, COMPOSE_EXAMPLE_URLS_KEY, COMPOSE_SNAPSHOT_URLS_KEY, CopyRulePanelProps, NODE_LIST_LIMIT, SCENARIOS, nodeLabelText, nodeSearchText, readComposeText } from "./copyRulePanelShared";
 
 export function useCopyRulePanelController({
   snapshot,
@@ -403,89 +401,6 @@ export function useCopyRulePanelController({
   const widthBase = snapshot.screenWidth || 1;
   const heightBase = snapshot.screenHeight || 1;
 
-  function renderStepItem(step: ComposeStep, index: number) {
-    const expanded = expandedId === step.id;
-    const stepResult = stepResultById.get(step.id);
-    const hit = stepResult ? composeStepHitCount(stepResult) : null;
-    const status = stepResult?.validation?.status;
-    const action = getGkdAction(step.action);
-    const label = step.nodeLabel ?? (step.nodeId === null ? "返回步骤" : "#" + step.nodeId);
-
-    return (
-      <li
-        key={step.id}
-        data-step-id={step.id}
-        className={"copy-rule-panel-step" + (expanded ? " expanded" : "")}
-      >
-        <div className="copy-rule-panel-step-head">
-          <button
-            type="button"
-            className="copy-rule-panel-step-toggle"
-            aria-expanded={expanded}
-            onClick={() => setExpandedId(expanded ? null : step.id)}
-          >
-            <span className="copy-rule-panel-step-index">{index + 1}</span>
-            <span className="copy-rule-panel-step-main">
-              <span className="copy-rule-panel-step-label">{label}</span>
-              <span className="copy-rule-panel-step-meta">
-                <span>{steps.length > 1 ? `key ${index + 1}` : "单条动作 · 无 rule key"}</span>
-                <span>{action ? action.label + "（" + action.value + "）" : step.action}</span>
-                <span>{hit === null ? "命中数未知" : "命中 " + hit}</span>
-                {status ? (
-                  <span className={"copy-rule-panel-status status-" + status}>
-                    {VALIDATION_LABELS[status] ?? status}
-                  </span>
-                ) : null}
-              </span>
-            </span>
-          </button>
-          <div className="copy-rule-panel-step-tools">
-            <button
-              type="button"
-              className="copy-rule-panel-icon-button"
-              aria-label={"上移第 " + (index + 1) + " 步"}
-              disabled={index === 0}
-              onClick={() => moveStep(index, -1)}
-            >
-              <ArrowUp size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="copy-rule-panel-icon-button"
-              aria-label={"下移第 " + (index + 1) + " 步"}
-              disabled={index === steps.length - 1}
-              onClick={() => moveStep(index, 1)}
-            >
-              <ArrowDown size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="copy-rule-panel-icon-button danger"
-              aria-label={"删除第 " + (index + 1) + " 步"}
-              onClick={() => removeStep(step.id)}
-            >
-              <Trash2 size={14} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        {expanded ? (
-          <StepEditor
-            step={step}
-            index={index}
-            snapshot={snapshot}
-            issues={stepResult?.issues ?? []}
-            onChange={(patch) => patchStep(step.id, patch)}
-            scope={ruleScope}
-            onScopeValidityChange={(valid) =>
-              setScopeValidity((current) =>
-                current[step.id] === valid ? current : { ...current, [step.id]: valid },
-              )
-            }
-          />
-        ) : null}
-      </li>
-    );
-  }
 
   const footerStatus =
     copyState === "copying"
@@ -596,7 +511,8 @@ export function useCopyRulePanelController({
     handleCopy,
     widthBase,
     heightBase,
-    renderStepItem,
     footerStatus,
   };
 }
+
+export type CopyRulePanelController = ReturnType<typeof useCopyRulePanelController>;
