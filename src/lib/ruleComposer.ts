@@ -14,6 +14,8 @@ import type {
   AppRuleGroup,
   GkdIntegerMatcher,
   GkdStringMatcher,
+  GlobalRuleDraft,
+  GlobalRuleGroup,
   RuleDraft,
   SelectorValidation,
 } from "../types/ruleDraft";
@@ -21,6 +23,7 @@ import type {
   ComposeInput,
   ComposeGroupOptions,
   ComposeResult,
+  ComposeRuleScope,
   ComposeStep,
   ComposeStepBuildResult,
   ComposeStepResult,
@@ -29,9 +32,10 @@ import type { GkdActionName } from "../data/composeCapabilities";
 import { GKD_ACTION_VALUES, getGkdAction } from "../data/composeCapabilities";
 import { buildComposeMatches, buildSwipeArg, centerPosition } from "./selectorForm";
 import { canSelectorFastQuery, validateGkdSelectorSyntax } from "./selectorAdapter";
-import { validateAppRuleDraft } from "./gkdRuleValidation";
+import { validateAppRuleDraft, validateGlobalRuleGroup } from "./gkdRuleValidation";
 import { validateAppRuleAgainstSnapshot } from "./selectorMatcher";
 import { compactSingletonMatches } from "./ruleDraft";
+import { normalizeGlobalApps } from "./gkdGlobalScope";
 
 const BACK_TRIGGER_SELECTOR = "[parent=null]";
 
@@ -307,6 +311,7 @@ export function buildComposeStepRule(
   snapshot: ParsedGkdSnapshot,
   step: ComposeStep,
   index: number,
+  scope: ComposeRuleScope = "app",
 ): ComposeStepBuildResult {
   const issues: string[] = [];
   const key = index + 1;
@@ -374,7 +379,8 @@ export function buildComposeStepRule(
       issues.push("滑动动作缺少参数，已使用默认「上滑 60% / 300ms」");
     }
   } else if (step.swipeArg) {
-    issues.push("当前动作不是 swipe，已忽略滑动参数");
+    // 非滑动动作保留面板里的滑动草稿，避免切换动作后丢失已调好的轨迹；
+    // 装配阶段不写入 swipeArg，也不生成警告打断复制。
   }
 
   if (actionCapability?.supportsPosition && step.position) {
@@ -409,18 +415,29 @@ export function buildComposeStepRule(
   if (actionMaximumKey !== undefined) rule.actionMaximumKey = actionMaximumKey;
   const excludeSnapshotUrls = normalizeStringArray(step.excludeSnapshotUrls);
   if (excludeSnapshotUrls) rule.excludeSnapshotUrls = excludeSnapshotUrls;
-  const versionCode = normalizeIntegerMatcher(step.versionCode);
-  if (versionCode) rule.versionCode = versionCode;
-  const versionName = normalizeStringMatcher(step.versionName);
-  if (versionName) rule.versionName = versionName;
+  if (scope === "app") {
+    const versionCode = normalizeIntegerMatcher(step.versionCode);
+    if (versionCode) rule.versionCode = versionCode;
+    const versionName = normalizeStringMatcher(step.versionName);
+    if (versionName) rule.versionName = versionName;
+  }
   if (step.resetMatch === "app" || step.resetMatch === "activity" || step.resetMatch === "match") {
     rule.resetMatch = step.resetMatch;
   }
 
-  const activityIds = normalizeStringList(step.activityIds);
-  if (activityIds) rule.activityIds = activityIds;
-  const excludeActivityIds = normalizeStringList(step.excludeActivityIds);
-  if (excludeActivityIds) rule.excludeActivityIds = excludeActivityIds;
+  if (scope === "app") {
+    const activityIds = normalizeStringList(step.activityIds);
+    if (activityIds) rule.activityIds = activityIds;
+    const excludeActivityIds = normalizeStringList(step.excludeActivityIds);
+    if (excludeActivityIds) rule.excludeActivityIds = excludeActivityIds;
+  } else {
+    const globalRule = rule as GlobalRuleDraft;
+    if (typeof step.matchAnyApp === "boolean") globalRule.matchAnyApp = step.matchAnyApp;
+    if (typeof step.matchLauncher === "boolean") globalRule.matchLauncher = step.matchLauncher;
+    if (typeof step.matchSystemApp === "boolean") globalRule.matchSystemApp = step.matchSystemApp;
+    const globalApps = normalizeGlobalApps(step.apps);
+    if (globalApps) globalRule.apps = globalApps;
+  }
 
   if (step.matchRoot === true) rule.matchRoot = true;
 
@@ -479,15 +496,56 @@ function buildGroupFields(group: ComposeGroupOptions): Partial<AppRuleGroup> {
   return fields;
 }
 
+function buildGlobalGroupFields(group: ComposeGroupOptions): Partial<GlobalRuleGroup> {
+  const fields: Partial<GlobalRuleGroup> = {};
+  const assign = <K extends keyof GlobalRuleGroup>(
+    key: K,
+    value: GlobalRuleGroup[K] | undefined,
+  ) => {
+    if (value !== undefined) fields[key] = value;
+  };
+  assign("actionDelay", nonNegativeInt(group.actionDelay));
+  assign("actionCd", nonNegativeInt(group.actionCd));
+  assign("matchTime", nonNegativeInt(group.matchTime));
+  assign("actionMaximum", positiveInt(group.actionMaximum));
+  assign("matchDelay", nonNegativeInt(group.matchDelay));
+  assign("forcedTime", nonNegativeInt(group.forcedTime));
+  assign("order", safeInt(group.order));
+  assign("priorityTime", nonNegativeInt(group.priorityTime));
+  assign("priorityActionMaximum", positiveInt(group.priorityActionMaximum));
+  assign("actionCdKey", safeInt(group.actionCdKey));
+  assign("actionMaximumKey", safeInt(group.actionMaximumKey));
+  assign("fastQuery", group.fastQuery);
+  assign("matchRoot", group.matchRoot);
+  assign("resetMatch", group.resetMatch);
+  assign("scopeKeys", group.scopeKeys);
+  assign("matchAnyApp", group.matchAnyApp);
+  assign("matchLauncher", group.matchLauncher);
+  assign("matchSystemApp", group.matchSystemApp);
+  assign("apps", normalizeGlobalApps(group.apps));
+  assign("disableIfAppGroupMatch", group.disableIfAppGroupMatch);
+  return fields;
+}
+
 /** 多步骤 + 组选项 → AppRuleDraft，并返回逐步骤验证与问题。 */
 export function composeAppRuleDraft(input: ComposeInput): ComposeResult {
+  return composeRuleGroupDraft({ ...input, scope: "app" });
+}
+
+/** 从同一套步骤编辑器组装全局规则组；规则不含应用作用域的 Activity / 版本字段。 */
+export function composeGlobalRuleGroup(input: ComposeInput): ComposeResult {
+  return composeRuleGroupDraft({ ...input, scope: "global" });
+}
+
+function composeRuleGroupDraft(input: ComposeInput): ComposeResult {
+  const scope = input.scope ?? "app";
   const { snapshot, steps, group } = input;
   const issues: string[] = [];
 
   const builtEntries = steps.map((step, stepIndex) => ({
     step,
     stepIndex,
-    built: buildComposeStepRule(snapshot, step, stepIndex),
+    built: buildComposeStepRule(snapshot, step, stepIndex, scope),
   }));
   const successfulEntries = builtEntries.filter(
     (entry) => entry.built.rule !== null,
@@ -550,10 +608,56 @@ export function composeAppRuleDraft(input: ComposeInput): ComposeResult {
   if (rules.length === 0) {
     return {
       draft: null,
+      globalGroup: null,
       steps: stepResults,
       issues: issues.length > 0 ? issues : ["至少需要一条可用步骤才能生成规则"],
       json5: "",
     };
+  }
+
+  if (scope === "global") {
+    const globalRules = rules as GlobalRuleDraft[];
+    const globalGroup: GlobalRuleGroup = {
+      key: group.key ?? 0,
+      name: group.name.trim() || "自动生成",
+      ...(group.desc?.trim() ? { desc: group.desc.trim() } : {}),
+      ...(group.enable === false ? { enable: false } : {}),
+      ...buildGlobalGroupFields(group),
+      rules: globalRules,
+    };
+    const fieldCheck = validateGlobalRuleGroup(globalGroup, {
+      strict: true,
+      validateSelectors: true,
+    });
+    if (!fieldCheck.valid) {
+      issues.push(...fieldCheck.issues.map((issue) => `${issue.path}: ${issue.message}`));
+    }
+    // 全局规则仍可用当前快照做选择器静态验靶；应用作用域字段单独由 GKD 执行时判断。
+    const snapshotDraft = {
+      id: snapshot.appId,
+      name: snapshot.appInfo?.name ?? snapshot.appId,
+      groups: [{ ...globalGroup, rules: globalRules }],
+    } as unknown as AppRuleDraft;
+    const validations: SelectorValidation[] = validateAppRuleAgainstSnapshot(
+      snapshot,
+      snapshotDraft,
+    );
+    successfulEntries.forEach((entry, order) => {
+      const stepResult = stepResults[entry.stepIndex];
+      if (!stepResult) return;
+      const validation = validations[order] ?? null;
+      stepResult.validation = validation;
+      if (validation && validation.status && validation.status !== "satisfied") {
+        stepResult.issues.push(
+          ...(validation.diagnostics ?? [`规则静态验证未满足（${validation.status}）`]),
+        );
+      }
+    });
+    issues.push(...validateComposePreKeys(snapshotDraft));
+    const json5 = fieldCheck.valid
+      ? JSON5.stringify(compactSingletonMatches(globalGroup), null, 2)
+      : "";
+    return { draft: null, globalGroup, steps: stepResults, issues, json5 };
   }
 
   const draft: AppRuleDraft = {
@@ -617,6 +721,18 @@ export function stringifyRuleOutput(
     return rule ? JSON5.stringify(compactSingletonMatches(rule), null, 2) : "";
   }
   return JSON5.stringify(compactSingletonMatches(draft), null, 2);
+}
+
+/** 全局规则组输出：没有应用包名层级，app/group 均输出完整全局组，rule 输出首条规则。 */
+export function stringifyGlobalRuleOutput(
+  globalGroup: GlobalRuleGroup,
+  depth: RuleOutputDepth,
+): string {
+  if (depth === "rule") {
+    const rule = globalGroup.rules[0];
+    return rule ? JSON5.stringify(compactSingletonMatches(rule), null, 2) : "";
+  }
+  return JSON5.stringify(compactSingletonMatches(globalGroup), null, 2);
 }
 
 /** preKeys 跨规则校验：引用存在、非自引用、无环。 */

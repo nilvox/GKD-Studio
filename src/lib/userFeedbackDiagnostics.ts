@@ -19,6 +19,9 @@ const ENV_ALLOWED_KEYS = new Set<string>(envContract.allowedKeys);
 const ENV_APPEARANCE_KEYS = new Set<string>(envContract.appearanceKeys);
 const ENV_CSS_SUPPORTS_KEYS = new Set<string>(envContract.cssSupportsKeys);
 const ENV_LAYOUT_AUDIT_KEYS = new Set<string>(envContract.layoutAuditKeys);
+const MAX_LAYOUT_SCAN_ELEMENTS = 5000;
+const MAX_LAYOUT_ANCESTOR_DEPTH = 24;
+const MAX_LAYOUT_COMPUTED_STYLE_CALLS = 20000;
 
 export function parseUaChromeMajor(userAgent: string): number | undefined {
   if (typeof userAgent !== "string" || !userAgent) return undefined;
@@ -88,19 +91,32 @@ export function collectDomLayoutAudit(
   const win = doc.defaultView;
   if (!win || typeof win.getComputedStyle !== "function") return [];
 
+  let computedStyleCalls = 0;
+  const readStyle = (el: Element) => {
+    if (computedStyleCalls >= MAX_LAYOUT_COMPUTED_STYLE_CALLS) return null;
+    computedStyleCalls += 1;
+    return win.getComputedStyle(el);
+  };
+
   const isRendered = (el: Element): boolean => {
     let cur: Element | null = el;
+    let depth = 0;
     while (cur) {
-      const style = win.getComputedStyle(cur);
+      if (depth >= MAX_LAYOUT_ANCESTOR_DEPTH) return false;
+      const style = readStyle(cur);
+      if (!style) return false;
       if (style.display === "none" || style.visibility === "hidden") return false;
       cur = cur.parentElement;
+      depth += 1;
     }
     return true;
   };
 
   const items: FeedbackLayoutAuditItem[] = [];
   const all = doc.querySelectorAll("*");
-  for (let i = 0; i < all.length && items.length < MAX_LAYOUT_AUDIT_ITEMS; i += 1) {
+  const scanLimit = Math.min(all.length, MAX_LAYOUT_SCAN_ELEMENTS);
+  for (let i = 0; i < scanLimit && items.length < MAX_LAYOUT_AUDIT_ITEMS; i += 1) {
+    if (computedStyleCalls >= MAX_LAYOUT_COMPUTED_STYLE_CALLS) break;
     const el = all[i];
     if (!el || el.closest?.(".user-feedback-backdrop")) continue;
     const tag = el.tagName ? el.tagName.toLowerCase() : "";
@@ -136,7 +152,8 @@ export function collectDomLayoutAudit(
     if (!hasOwnText) continue;
     if (!isRendered(el)) continue;
 
-    const style = win.getComputedStyle(el);
+    const style = readStyle(el);
+    if (!style) break;
     const rect = el.getBoundingClientRect();
     const zeroSize = rect.width <= 0.5 || rect.height <= 0.5;
     const ellipsisTruncated =
@@ -356,7 +373,24 @@ export function collectFeedbackEnvDiagnostics(
       if (env.recentErrors.length === 0) delete env.recentErrors;
       continue;
     }
-    break;
+    const fallbackKey = (
+      [
+        "appearance",
+        "cssSupports",
+        "webViewPackage",
+        "webViewVersion",
+        "webViewMajor",
+        "uaChromeMajor",
+        "viewportWidth",
+        "viewportHeight",
+        "devicePixelRatio",
+        "fontScale",
+        "densityDpi",
+        "smallestScreenWidthDp",
+      ] as const
+    ).find((key) => key in env);
+    if (!fallbackKey) break;
+    delete (env as Record<string, unknown>)[fallbackKey];
   }
 
   return env;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, MessageSquareWarning, Trash2, Undo2, X } from "lucide-react";
 import { ModalLayer } from "./ModalLayer";
+import { readBlobAsArrayBuffer } from "../lib/blobBytes";
 import { useRedactionCanvas } from "./useRedactionCanvas";
 import { version as webVersion } from "../../package.json";
 import { getAppVersionInfo } from "../lib/androidUpdater";
@@ -246,7 +247,7 @@ export function UserFeedbackPanel({
       return;
     }
     try {
-      const text = new TextDecoder().decode(new Uint8Array(await file.arrayBuffer()));
+      const text = new TextDecoder().decode(new Uint8Array(await readBlobAsArrayBuffer(file)));
       if (!text.trim()) {
         setFileNotice("规则文件为空，请选择包含规则内容的文件。");
         return;
@@ -279,7 +280,7 @@ export function UserFeedbackPanel({
     if (diagnosticFile.size > MAX_DIAGNOSTIC_FILE_BYTES) {
       throw new Error("GKD 诊断压缩包不能超过 8 MiB。");
     }
-    const bytes = new Uint8Array(await diagnosticFile.arrayBuffer());
+    const bytes = new Uint8Array(await readBlobAsArrayBuffer(diagnosticFile));
     return {
       name: fileName(diagnosticFile.name) || "gkd-diagnostics.zip",
       mimeType: "application/zip",

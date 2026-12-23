@@ -12,6 +12,10 @@ import type {
   GkdSwipeArg,
   RuleDraft,
 } from "../types/ruleDraft";
+import type { AiRuleCandidate } from "../types/aiRuleCandidate";
+export type { AiRuleCandidate } from "../types/aiRuleCandidate";
+import type { AiMode } from "../types/aiMode";
+export type { AiMode } from "../types/aiMode";
 import type { AiFeedbackResult } from "../types/aiFeedback";
 export type { AiFeedbackResult } from "../types/aiFeedback";
 import { enhancedFetch } from "./networkExtension";
@@ -37,8 +41,6 @@ import {
   writeMirroredPref,
 } from "./nativePrefs";
 import { redactSecrets } from "./secretRedaction";
-
-export type AiMode = "single" | "flow";
 
 export type AiProtocol = "openai" | "anthropic";
 
@@ -123,16 +125,6 @@ export type AiChatMessageContent =
           };
         }
     >;
-
-export interface AiRuleCandidate {
-  id: string;
-  title: string;
-  summary: string;
-  risk: string;
-  app: AppRuleDraft;
-  /** 画布原地微调前的 AI 原始滑动轨迹，供「恢复 AI 原轨迹」一键还原；可选，不破坏既有字段。 */
-  originalSwipeArg?: GkdSwipeArg;
-}
 
 type AppRuleGroup = AppRuleDraft["groups"][number];
 
@@ -485,9 +477,11 @@ const AI_FALLBACK_MAX_TOKENS = 8192;
 const AI_MIN_MAX_TOKENS = 1024;
 const AI_MAX_MAX_TOKENS = 131072;
 const AI_MAX_SELF_HEAL_ATTEMPTS = 8;
+const MAX_AI_CANDIDATES = 8;
 const MAX_COMPACT_TREE_LINES = 65;
 const MAX_COMPACT_FLOW_STEP_TREE_LINES = 35;
 const MAX_COMPACT_PROMPT_CHARS = 18000;
+const MAX_AI_FEEDBACK_MESSAGE_CHARS = 32000;
 const MIN_COMPACT_TREE_BUDGET_CHARS = 2800;
 
 export function loadAiConfig(): AiModelConfig {
@@ -1571,7 +1565,7 @@ export function buildAiFeedbackMessages({
     },
     {
       role: "user",
-      content: buildUserContent(userText, imageUrl),
+      content: buildUserContent(fitAiFeedbackUserText(userText), imageUrl),
     },
   ];
 }
@@ -1600,8 +1594,6 @@ export function buildAiBatchFeedbackMessages({
     compactPromptForAi(originalPrompt),
     ...(historyLines ? ["", historyLines] : []),
     "",
-    selectorConstraintLine,
-    "",
     "本轮批量测试反馈：",
     JSON5.stringify(
       feedbacks.map((feedback) => ({
@@ -1618,6 +1610,8 @@ export function buildAiBatchFeedbackMessages({
       null,
       2,
     ),
+    "",
+    selectorConstraintLine,
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -1632,7 +1626,7 @@ export function buildAiBatchFeedbackMessages({
     },
     {
       role: "user",
-      content: buildUserContent(userText, imageUrl),
+      content: buildUserContent(fitAiFeedbackUserText(userText), imageUrl),
     },
   ];
 }
@@ -2203,6 +2197,29 @@ function limitCompactPromptChars(prompt: string): string {
   ].join("\n");
 }
 
+function fitAiFeedbackUserText(text: string): string {
+  if (text.length <= MAX_AI_FEEDBACK_MESSAGE_CHARS) return text;
+  const instructionIndex = text.lastIndexOf("\n重要：");
+  if (instructionIndex > 400) {
+    const tail = text.slice(instructionIndex);
+    const headBudget = MAX_AI_FEEDBACK_MESSAGE_CHARS - tail.length - 100;
+    if (headBudget > 400) {
+      return [
+        text.slice(0, headBudget).trimEnd(),
+        "",
+        `... 已按 AI 反馈上下文预算省略 ${text.length - headBudget - tail.length} 个字符`,
+        tail.trimStart(),
+      ].join("\n");
+    }
+  }
+  const keepHead = MAX_AI_FEEDBACK_MESSAGE_CHARS - 100;
+  return [
+    text.slice(0, keepHead).trimEnd(),
+    "",
+    `... 已按 AI 反馈上下文预算省略 ${text.length - keepHead} 个字符`,
+  ].join("\n");
+}
+
 function splitPromptTreeExcerpt(prompt: string): [string, string[], string[]] {
   const parts = prompt.split(/\n节点树摘要：/);
   if (parts.length < 2) return [prompt, [], []];
@@ -2592,31 +2609,56 @@ export function extractAiTokenUsage(response: unknown): AiTokenUsage | null {
   };
 }
 
-export function extractAiResponseContent(response: unknown): string {
-  if (!isRecord(response)) return "";
-  const direct = firstNonEmptyString(response.output_text, response.content);
-  if (direct) return direct;
+function extractTextFromContentValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value
+    .map((block) => {
+      if (typeof block === "string") return block;
+      if (!isRecord(block)) return "";
+      if (
+        typeof block.text === "string" &&
+        (block.type === undefined ||
+          block.type === "text" ||
+          block.type === "output_text")
+      ) {
+        return block.text;
+      }
+      return typeof block.output_text === "string" ? block.output_text : "";
+    })
+    .filter(Boolean)
+    .join("");
+}
 
-  if (Array.isArray(response.content)) {
-    const text = response.content
-      .map((block) => {
-        if (typeof block === "string") return block;
-        if (!isRecord(block) || block.type !== "text") return "";
-        return typeof block.text === "string" ? block.text : "";
-      })
-      .filter(Boolean)
-      .join("");
-    if (text) return text;
-  }
+export function extractAiResponseContent(
+  response: unknown,
+  includeReasoning = true,
+): string {
+  if (!isRecord(response)) return "";
+  const direct = firstNonEmptyString(
+    response.output_text,
+    extractTextFromContentValue(response.content),
+  );
+  if (direct) return direct;
 
   const choices = Array.isArray(response.choices) ? response.choices : [];
   for (const choice of choices) {
     if (!isRecord(choice)) continue;
     const message = isRecord(choice.message) ? choice.message : null;
-    const content = message
-      ? firstNonEmptyString(message.content, message.reasoning_content)
-      : "";
-    const fallback = firstNonEmptyString(content, choice.text);
+    const delta = isRecord(choice.delta) ? choice.delta : null;
+    const content = firstNonEmptyString(
+      message ? extractTextFromContentValue(message.content) : "",
+      delta ? extractTextFromContentValue(delta.content) : "",
+    );
+    if (content) return content;
+    if (includeReasoning) {
+      const reasoning = firstNonEmptyString(
+        message ? extractTextFromContentValue(message.reasoning_content) : "",
+        delta ? extractTextFromContentValue(delta.reasoning_content) : "",
+      );
+      if (reasoning) return reasoning;
+    }
+    const fallback = firstNonEmptyString(choice.text);
     if (fallback) return fallback;
   }
 
@@ -3201,7 +3243,9 @@ function normalizeAiCandidatePayload(
   throwOnInvalid = false,
 ): AiRuleCandidate[] {
   if (isRecord(parsed) && Array.isArray(parsed.candidates)) {
-    return parsed.candidates.map((candidate, index) => normalizeCandidate(candidate, index));
+    return parsed.candidates
+      .slice(0, MAX_AI_CANDIDATES)
+      .map((candidate, index) => normalizeCandidate(candidate, index));
   }
 
   if (isAppDraftLike(parsed)) {
@@ -3466,13 +3510,16 @@ async function sendAiRequest(
 ): Promise<AiRawResponse> {
   let lastError: unknown;
   const secret = bearerSecret(request.headers);
+  // 模型生成是 POST 非幂等请求：超时/5xx 时自动重试可能重复计费或产生多份结果。
+  // 只有 GET 等只读请求使用自动重试，POST 由用户手动重试。
+  const canAutoRetry = request.method !== "POST";
 
   for (let attempt = 0; attempt <= AI_MAX_RETRIES; attempt++) {
     try {
       return await attemptSendAiRequest(request, onDebugLog);
     } catch (cause) {
       lastError = cause;
-      if (attempt < AI_MAX_RETRIES && isTransientNetworkError(cause)) {
+      if (canAutoRetry && attempt < AI_MAX_RETRIES && isTransientNetworkError(cause)) {
         const delay = Math.min(
           AI_RETRY_BASE_DELAY_MS * Math.pow(2, attempt),
           12000,
@@ -3771,7 +3818,7 @@ function parseAiResponseBody(
   }
 }
 
-function parseSseResponseBody(text: string): ChatCompletionResponse | null {
+export function parseSseResponseBody(text: string): ChatCompletionResponse | null {
   const dataLines = text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -3781,17 +3828,49 @@ function parseSseResponseBody(text: string): ChatCompletionResponse | null {
   if (dataLines.length === 0) return null;
 
   const chunks: string[] = [];
+  let finishReason = "";
+  let promptTokens: number | undefined;
+  let completionTokens: number | undefined;
+  let totalTokens: number | undefined;
   for (const line of dataLines) {
     try {
       const parsed = JSON.parse(line) as unknown;
-      const piece = extractAiResponseContent(parsed);
+      const piece = extractAiResponseContent(parsed, false);
       if (piece) chunks.push(piece);
+      const finish = extractAiFinishReason(parsed);
+      if (finish) finishReason = finish;
+      const usage = extractAiTokenUsage(parsed);
+      if (usage) {
+        promptTokens = usage.promptTokens ?? promptTokens;
+        completionTokens = usage.completionTokens ?? completionTokens;
+        totalTokens = usage.totalTokens ?? totalTokens;
+      }
     } catch {
       return null;
     }
   }
 
-  return { choices: [{ message: { content: chunks.join("") } }] };
+  return {
+    choices: [
+      {
+        ...(finishReason ? { finish_reason: finishReason } : {}),
+        message: { content: chunks.join("") },
+      },
+    ],
+    ...(promptTokens !== undefined ||
+    completionTokens !== undefined ||
+    totalTokens !== undefined
+      ? {
+          usage: {
+            ...(promptTokens !== undefined ? { prompt_tokens: promptTokens } : {}),
+            ...(completionTokens !== undefined
+              ? { completion_tokens: completionTokens }
+              : {}),
+            ...(totalTokens !== undefined ? { total_tokens: totalTokens } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 function firstNonEmptyString(...values: unknown[]): string {

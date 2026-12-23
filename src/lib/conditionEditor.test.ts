@@ -5,6 +5,7 @@ import {
   ConditionEditor,
   remapVariableSourcesAfterRemove,
 } from "../components/ConditionEditor";
+import { FullSelectorEditor } from "../components/FullSelectorEditor";
 import type {
   ParsedGkdSnapshot,
   RawGkdSnapshot,
@@ -24,6 +25,7 @@ import { serializePlan, exactSelector } from "./selectorSerialize";
 import { validateAppRuleAgainstSnapshot } from "./selectorMatcher";
 import {
   applyConditionEditorDraft,
+  applySelectorExpressionDraft,
   createConditionEditorModel,
   createConditionRowId,
   selectorFromSnapshotNode,
@@ -46,6 +48,68 @@ describe("condition editor public behavior", () => {
     };
     expect(createConditionEditorModel(unknownAction)).toMatchObject({ supported: false });
     expect(unknownAction.rule.action).toBe("bogus");
+  });
+
+  it("applies a complete official selector through the expression plan", () => {
+    const snapshot = buildSnapshot();
+    const candidate = makeCandidate(snapshot, {
+      kind: "simple",
+      selector: exactSelector("text", "确认"),
+    });
+    const result = applySelectorExpressionDraft({
+      snapshot,
+      candidate,
+      sources: ['@TextView[text="确认" || desc="确认操作"]'],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.candidate).not.toBeNull();
+    expect(result.candidate?.plan).toEqual({
+      kind: "expression",
+      sources: ['@TextView[text="确认" || desc="确认操作"]'],
+    });
+    expect(result.candidate?.rule.matches).toEqual([
+      '@TextView[text="确认" || desc="确认操作"]',
+    ]);
+    expect(result.validation?.status).toBe("satisfied");
+  });
+
+  it("rejects malformed complete selector source without mutating the candidate", () => {
+    const snapshot = buildSnapshot();
+    const candidate = makeCandidate(snapshot, {
+      kind: "simple",
+      selector: exactSelector("text", "确认"),
+    });
+    const before = JSON.stringify(candidate.rule);
+    const result = applySelectorExpressionDraft({
+      snapshot,
+      candidate,
+      sources: ['TextView[text="确认" ||]'],
+    });
+    expect(result.candidate).toBeNull();
+    expect(result.error).toContain("语法错误");
+    expect(JSON.stringify(candidate.rule)).toBe(before);
+  });
+
+  it("renders the full selector editor with target, logic, relation and method entries", () => {
+    const snapshot = buildSnapshot();
+    const candidate = makeCandidate(snapshot, {
+      kind: "simple",
+      selector: exactSelector("text", "确认"),
+    });
+    candidate.rule = {
+      ...candidate.rule,
+      matches: ['@TextView[text="确认" || desc="确认操作"] +(2n-1) Button[getPrev(1).id="x"]'],
+    };
+    const html = renderToStaticMarkup(createElement(FullSelectorEditor, {
+      snapshot,
+      candidate,
+      onApply: () => {},
+    }));
+    expect(html).toContain("完整选择器");
+    expect(html).toContain("@ 目标节点");
+    expect(html).toContain("逻辑组合 &amp;&amp; / ||");
+    expect(html).toContain("节点关系链");
+    expect(html).toContain("getPrev(1).id");
   });
 
   it("reverse-maps a representable typed plan and rebuilds the clicked target from a context condition", () => {
@@ -200,7 +264,7 @@ describe("condition editor public behavior", () => {
     expect(result.error).toContain("类型只能填写");
   });
 
-  it("normalizes an edited countdown so the candidate does not lock one second value", () => {
+  it("requires explicit confirmation before changing a countdown exact text to contains", () => {
     const snapshot = buildSnapshot("跳过 5s");
     const candidate = makeCandidate(snapshot, {
       kind: "simple",
@@ -214,11 +278,23 @@ describe("condition editor public behavior", () => {
     edited.target.conditions = [{ attr: "text", op: "eq", value: "跳过 5s" }];
     const result = applyConditionEditorDraft({ snapshot, candidate, draft: edited });
 
+    expect(result.countdownSuggestions).toEqual(["跳过 5s"]);
     expect(result.normalizations).toEqual([
+      '检测到倒计时精确文本；如要避免锁定秒数，请点击“改为包含匹配”后再应用。',
+    ]);
+    expect(result.candidate?.rule.matches).not.toEqual(['[text*="跳过"]']);
+
+    const confirmed = applyConditionEditorDraft({
+      snapshot,
+      candidate,
+      draft: edited,
+      allowCountdownContains: true,
+    });
+    expect(confirmed.normalizations).toEqual([
       '倒计时文本已改为包含“跳过”，避免锁定秒数。',
     ]);
-    expect(result.candidate?.rule.matches).toEqual(['[text*="跳过"]']);
-    expect(result.candidate?.validation.hitCount).toBe(1);
+    expect(confirmed.candidate?.rule.matches).toEqual(['[text*="跳过"]']);
+    expect(confirmed.candidate?.validation.hitCount).toBe(1);
   });
 
   it("derives an editable context selector from a selected snapshot node", () => {

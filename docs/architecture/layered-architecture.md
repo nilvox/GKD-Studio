@@ -19,7 +19,7 @@ src/App.tsx ──┴─> src/components ──> src/lib ──> src/data ──
 | L3 展示 | `src/components` | React 页面、面板、交互状态 | `types`、`data`、`lib`、`components` |
 | L4 组合根 | `src/App.tsx`、`src/main.tsx` | 启动、全局样式、挂载主壳 | 所有层 |
 
-`src/lib` 中的 `aiUiShared.ts` 是从展示层上移的纯逻辑；`components/AndroidAiShared.ts` 只保留兼容性转发。`src/lib/useSheetResize.ts` 是历史遗留的跨层 React hook，后续可继续迁往展示层的 hooks 目录。
+`src/lib` 中的 `aiUiShared.ts` 是从展示层上移的纯逻辑；`components/AndroidAiShared.ts` 只保留兼容性转发。`useSheetResize` 已迁至 `src/components/hooks/useSheetResize.ts`，`src/lib/sheetResize.ts` 保留纯函数高度计算。
 
 ## 本次解耦的结构变化
 

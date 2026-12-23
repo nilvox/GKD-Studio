@@ -4,11 +4,14 @@ import {
   maskApiKey,
   normalizeAiConfig,
   type AiModelConfig,
-  type AiRuleCandidate,
 } from "./aiModel";
+import type { AiRuleCandidate } from "../types/aiRuleCandidate";
+import { rulePrimarySelectorsForCheck } from "./rulePrimarySelectors";
 import { redactSecrets } from "./secretRedaction";
 import { normalizeSwipeArgForCompare } from "./swipeExpression";
 import { wasSelectorImported, type TestSubscriptionDraft } from "./testSubscription";
+
+export { rulePrimarySelectorsForCheck } from "./rulePrimarySelectors";
 
 /** 滑动规则的真机「轨迹提示」轻引导，供测试区、导出区与反馈面板复用。 */
 export const GKD_SWIPE_TRAJECTORY_HINT =
@@ -92,15 +95,6 @@ export function collectAiCandidateSelectors(candidate: AiRuleCandidate): string[
       ...(rule.anyMatches ?? []),
     ]),
   );
-}
-
-export function rulePrimarySelectorsForCheck(rule: {
-  matches?: string[];
-  anyMatches?: string[];
-}): string[] {
-  if (Array.isArray(rule.matches) && rule.matches.length > 0) return rule.matches;
-  if (Array.isArray(rule.anyMatches) && rule.anyMatches.length > 0) return rule.anyMatches;
-  return [];
 }
 
 export function isAiCandidateImported(

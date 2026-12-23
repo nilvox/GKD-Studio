@@ -62,6 +62,16 @@ function importsOf(file) {
   return out;
 }
 
+function externalImportsOf(file) {
+  const text = fs.readFileSync(file, "utf8");
+  const out = new Set();
+  for (const match of text.matchAll(IMPORT_RE)) {
+    const spec = match[1] ?? match[2];
+    if (spec && !spec.startsWith(".")) out.add(spec);
+  }
+  return out;
+}
+
 const graph = new Map();
 for (const file of modules) graph.set(rel(file), importsOf(file));
 
@@ -80,13 +90,64 @@ const allowed = {
   other: new Set(["types", "data", "lib", "components", "root", "other"]),
 };
 
+const domainBoundaryRules = {
+  "src/lib/selectorMatcher.ts": [
+    "src/lib/aiModel.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+    "src/lib/customScenario.ts",
+  ],
+  "src/lib/aiCandidateVerification.ts": [
+    "src/lib/aiModel.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+    "src/lib/customScenario.ts",
+  ],
+  "src/lib/inlineRuleTesting.ts": [
+    "src/lib/aiModel.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+    "src/lib/customScenario.ts",
+  ],
+  "src/lib/selectorSerialize.ts": [
+    "src/lib/customScenario.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+  ],
+  "src/lib/actionPlan.ts": [
+    "src/lib/customScenario.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+  ],
+  "src/lib/selectorStrategies.ts": [
+    "src/lib/customScenario.ts",
+    "src/lib/nativePrefs.ts",
+    "src/lib/networkExtension.ts",
+  ],
+  "src/lib/androidLite/snapshot.ts": [
+    "src/lib/aiUiShared.ts",
+    "src/lib/aiModel.ts",
+  ],
+};
+
 const violations = [];
 for (const [file, targets] of graph) {
   const fromLayer = layerOf(file);
+  if (file.startsWith("src/lib/")) {
+    for (const spec of externalImportsOf(file)) {
+      if (spec === "react" || spec === "react-dom") {
+        violations.push(`${file} -> ${spec} (lib 层禁止导入 React UI 运行时)`);
+      }
+    }
+  }
+  const forbiddenDomainImports = domainBoundaryRules[file] ?? [];
   for (const target of targets) {
     const toLayer = layerOf(target);
     if (!allowed[fromLayer].has(toLayer)) {
       violations.push(`${file} -> ${target} (${fromLayer} 不能依赖 ${toLayer})`);
+    }
+    if (forbiddenDomainImports.includes(target)) {
+      violations.push(`${file} -> ${target} (领域边界禁止依赖该模块)`);
     }
   }
 }

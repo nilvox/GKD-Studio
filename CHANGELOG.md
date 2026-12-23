@@ -1,0 +1,76 @@
+# 更新日志
+
+## v0.3.1 — 2026-12-23
+
+范围：自 v0.3.0 以来的能力补齐、分层解耦、审计修复与 UI 细节优化。完整证据见 [0.3.1 审计修复记录](docs/audits/2026-12-23-0.3.1-remediation.md) 与 [全项目审计](docs/audits/2026-12-23-full-project-audit.md)。
+
+### 新增与能力补齐
+
+- 统一校验增强：应用规则组、全局规则组与订阅草稿共用校验入口，补充重复 key、`preKeys` 存在性/自引用/循环检查。
+- 点击坐标画布：新增 `PositionEditor`，支持坐标、百分比与选择器组合编辑。
+- 全局规则作用域：新增 `GlobalScopeFields`，支持 `apps`、`matchAnyApp`、`matchLauncher`、`matchSystemApp`、`disableIfAppGroupMatch`。
+- 完整选择器编辑：新增 `selectorAst` 解析/序列化与 `FullSelectorEditor` 可视化编辑，支持空白祖先简写、关系和属性表达式。
+- 分层解耦：提取 `activityIds`、`rulePrimarySelectors`、`selectorAst`、`gkdGlobalScope`、`composePanelText`、`blobBytes` 等纯模块；`AiRuleCandidate`/`AiMode` 迁入 `types`；`useSheetResize` 迁入 `components/hooks`。
+- 架构护栏：`lib` 禁止导入 React/ReactDOM，新增 7 条领域边界规则；架构检查 136 个生产模块、459 条内部依赖，无循环依赖。
+
+### 缺陷修复（F1–F28）
+
+- F1 使用说明返回处理依赖补全，修复关闭/状态错乱。
+- F2 快照存储改走镜像读写并兜底 localStorage 禁用或配额耗尽。
+- F3 快照加载增加请求代次，防止旧响应回写新画面。
+- F4 导入对话框 busy 时忽略关闭，并取消过期异步回调。
+- F5 替换快照时释放旧截图 object URL。
+- F6 反馈面板设备断开时清空旧快照、释放 URL 并写入错误。
+- F7 AI 面板复制计时器保存、清理并在点击前重置。
+- F8 渲染错误日志移入 `componentDidCatch`，避免重复写入。
+- F9 Blob/File 读取增加 FileReader 回退，兼容 Chromium 74。
+- F10 网络超时信号合并，仅 GET/HEAD 回退，status 0 明确 reject。
+- F11 AI 非幂等 POST 停止自动重试，改由用户手动重试。
+- F12 快照 ZIP 限制条目、单文件、总解压与 JSON 大小，并增加请求超时。
+- F13 流程草稿过滤后建立旧索引到新 key 映射，修复 `preKeys` 错位。
+- F14 规则校验补充重复 key、`preKeys` 存在性/自引用/循环检查。
+- F15 订阅库拒绝 `scopeKeys` 自引用、外部依赖和重复组/分类 key。
+- F16 boolean `notEq` 输出 `!=true/false`，修复类型不匹配。
+- F17 节点统计跳过缺失属性占位节点。
+- F18 选择器 AST 支持空白祖先简写 `A B`。
+- F19 fallback 规则保留独立执行字段并按原索引重映射 `preKeys`。
+- F20 activityIds 按官方 `startWith` 语义匹配。
+- F21 剪贴板桥/API 失败后回退 textarea，并返回明确错误。
+- F22 帮助提示限制快照深度、文本长度与全树节点数。
+- F23 快照截图解码增加 15 秒超时与统一收尾。
+- F24 用户反馈字段长度与总字段预算对齐 UI 上限。
+- F25 反馈草稿存储增加错误映射、10 秒超时与连接关闭。
+- F26 更新清单仅接受 https、64 位 sha256，超时覆盖响应体读取。
+- F27 外部链接弹窗拦截时回退隐藏 `<a>`，修饰键点击不拦截。
+- F28 作用域组件上报 validity，复制按钮在输入非法时禁用并清理计时器。
+
+### 遗留风险修复（R1–R12）
+
+- R1 轨迹切换失败保留原草稿并提示，基准与方向变更支持一步撤销。
+- R2 倒计时精确文本默认保留 `eq`，显式确认后才转为 `contains`。
+- R3 全局应用作用域纳入静态验靶，无法静态确认时返回 `partial`。
+- R4 抽屉把手可聚焦，支持方向键、Home/End 调整尺寸。
+- R5 截图选点松手统一走幂等提交，取消/失焦丢弃。
+- R6 日志使用单调序号，裁剪后仍可继续同步。
+- R7 回退正则强制整串匹配，并兼容 `^` 后的前置内联标志。
+- R8 反馈消息统一 32000 字符预算，保留 SSE 元数据并支持 content parts。
+- R9 AI 候选上限 8、返修轮数上限 3，返修错误可见。
+- R10 原生镜像与本地存储保持一致，日志密钥脱敏统一走镜像读取。
+- R11 公告可选字段完整校验，abort 监听具名注册并在 finally 移除。
+- R12 诊断采集增加节点/深度/样式读取预算，并按字节统一兜底裁剪。
+
+### UI 细节优化
+
+- 按钮、图标按钮、导入按钮、输入框、选择器、文本域、分段控件与主题预设卡补充统一禁用态（`opacity` 与 `not-allowed`）。
+- 输入框底色使用 `--gkd-surface-2`，聚焦外环使用 `--gkd-primary`。
+- 次级按钮边框使用 `--gkd-border-strong`。
+- 明暗分段激活项阴影改用 `--gkd-shadow-card`。
+
+### 验证
+
+- TypeScript、Vitest（74 个文件、757 项）、`verify-adaptation.sh`、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 构建、Android Release 构建与 APK v1/v2 签名校验通过。
+
+### 已知限制
+
+- D5 `AndroidLiteApp.tsx` 巨型组件拆分保留为后续结构性技术债。
+- 真机交互与实际更新流程未在构建环境中验证。

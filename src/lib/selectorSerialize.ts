@@ -5,7 +5,7 @@ import type {
   SelectorPlan,
   SimpleSelector,
 } from "../types/ruleDraft";
-import { parseActivityIdsSetting } from "./customScenario";
+import { parseActivityIdsSetting } from "./activityIds";
 import { canSelectorFastQuery } from "./selectorAdapter";
 
 export function serializePlan(plan: SelectorPlan): string[] {
@@ -44,6 +44,8 @@ export function serializePlan(plan: SelectorPlan): string[] {
           plan.descendant,
         )}`,
       ];
+    case "expression":
+      return [...plan.sources];
   }
 }
 
@@ -164,6 +166,9 @@ function formatCondition(condition: SelectorCondition): string {
       }
       return `[${condition.attr}="${escapeSelectorString(String(condition.value))}"]`;
     case "notEq":
+      if (typeof condition.value === "boolean") {
+        return `[${condition.attr}!=${condition.value ? "true" : "false"}]`;
+      }
       if (typeof condition.value === "number") {
         return `[${condition.attr}!=${condition.value}]`;
       }
@@ -176,8 +181,6 @@ function formatCondition(condition: SelectorCondition): string {
       return `[${condition.attr}!^="${escapeSelectorString(String(condition.value))}"]`;
     case "endsWith":
       return `[${condition.attr}$="${escapeSelectorString(String(condition.value))}"]`;
-    case "matches":
-      return `[${condition.attr}~="${escapeSelectorString(String(condition.value))}"]`;
     case "notEndsWith":
       return `[${condition.attr}!$="${escapeSelectorString(String(condition.value))}"]`;
     case "matches":

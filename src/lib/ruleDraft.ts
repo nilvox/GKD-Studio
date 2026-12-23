@@ -25,11 +25,30 @@ export function createAppRuleDraft(
   const draftCandidates = selectDraftCandidates(candidate, fallbackCandidates);
   const primaryCandidate = draftCandidates[0] ?? candidate;
   const { groupFields, rule } = splitGroupFields(primaryCandidate.rule);
-  const fallbackRules = draftCandidates.slice(1).map(
-    (fallbackCandidate) => {
-      return splitGroupFields(fallbackCandidate.rule).rule;
-    },
-  );
+  const originalToNewKey = new Map<number, number>();
+  if (Number.isSafeInteger(primaryCandidate.rule.key)) {
+    originalToNewKey.set(primaryCandidate.rule.key, 0);
+  }
+  draftCandidates.slice(1).forEach((fallbackCandidate, index) => {
+    if (Number.isSafeInteger(fallbackCandidate.rule.key) &&
+      !originalToNewKey.has(fallbackCandidate.rule.key)) {
+      originalToNewKey.set(fallbackCandidate.rule.key, index + 1);
+    }
+  });
+  const remapPreKeys = (source: RuleDraft, newKey: number): RuleDraft => {
+    if (!source.preKeys || source.preKeys.length === 0) return { ...source, key: newKey };
+    const mapped = source.preKeys
+      .map((preKey) => originalToNewKey.get(preKey))
+      .filter((preKey): preKey is number => preKey !== undefined && preKey < newKey);
+    const next: RuleDraft = { ...source, key: newKey };
+    if (mapped.length > 0) next.preKeys = [...new Set(mapped)].sort((a, b) => a - b);
+    else delete next.preKeys;
+    return next;
+  };
+  // fallback 规则保留自己的执行字段（matchTime/actionMaximum 等），
+  // 与组级字段冲突时规则级优先，避免被 primary 的设置覆盖。
+  const fallbackRules = draftCandidates.slice(1).map((fallbackCandidate, index) =>
+    remapPreKeys(fallbackCandidate.rule, index + 1));
 
   return {
     id: snapshot.appId,
@@ -40,14 +59,8 @@ export function createAppRuleDraft(
         name: groupNameForDraft(primaryCandidate),
         ...groupFields,
         rules: [
-          {
-            ...rule,
-            key: 0,
-          },
-          ...fallbackRules.map((fallbackRule, index) => ({
-            ...fallbackRule,
-            key: index + 1,
-          })),
+          remapPreKeys(rule, 0),
+          ...fallbackRules,
         ],
       },
     ],

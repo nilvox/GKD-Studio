@@ -684,7 +684,7 @@ describe("verifyAiCandidates", () => {
     );
   });
 
-  it("P0-3, P0-4, P1-3, P1-7: enable=false 判 fail，精确 activityMatches，纯 anyMatches 与 failureReason 精确归类", () => {
+  it("P0-3, P0-4, P1-3, P1-7: enable=false 判 fail，官方前缀 activityMatches，纯 anyMatches 与 failureReason 精确归类", () => {
     const snap = buildSnapshot();
     const picked = snap.nodeById.get(1)!;
 
@@ -703,12 +703,16 @@ describe("verifyAiCandidates", () => {
     expect(disabledGroup.status).toBe("fail");
     expect(disabledGroup.diagnostics.join("\n")).toContain("enable=false");
 
-    // P0-4: activityMatches 精确匹配，拒绝前缀和空串
+    // P0-4: activityIds 是官方前缀匹配；错误前缀与空串仍判 mismatch
     const prefixMismatch = verify(snap, ['[text="跳过"]'], {
-      activityIds: "com.demo.Main",
+      activityIds: "com.demo.Other",
     });
     expect(prefixMismatch.status).toBe("fail");
     expect(prefixMismatch.failureCodes).toContain("activity_mismatch");
+    const prefixMatch = verify(snap, ['[text="跳过"]'], {
+      activityIds: "com.demo.Main",
+    });
+    expect(prefixMatch.status).toBe("pass");
 
     const emptyActivity = verify(snap, ['[text="跳过"]'], {
       activityIds: "",
@@ -991,6 +995,29 @@ describe("verifyAiCandidates", () => {
       '[text="会员限时特惠弹窗"]',
       '[text="关闭"]',
     ]);
+
+    let cappedCalls = 0;
+    await runAiAutoRepairLoop({
+      snapshot: snap,
+      pickedNode: picked,
+      initialCandidates: [candidate(['[vid="missing_1"]'])],
+      maxRepairRounds: 99,
+      requestRepairCandidates: async () => {
+        cappedCalls += 1;
+        return [candidate(['[vid="missing_2"]'])];
+      },
+    });
+    expect(cappedCalls).toBe(3);
+
+    const failed = await runAiAutoRepairLoop({
+      snapshot: snap,
+      pickedNode: picked,
+      initialCandidates: [candidate(['[vid="missing_1"]'])],
+      requestRepairCandidates: async () => {
+        throw new Error("网络断开");
+      },
+    });
+    expect(failed.autoRepairError).toBe("网络断开");
   });
 
   it("fastQuery 纠偏覆盖 excludeMatches/excludeAllMatches、WebView supportNodes 与多 rule 降级", () => {

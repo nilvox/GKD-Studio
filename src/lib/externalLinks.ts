@@ -16,7 +16,17 @@ export function openExternalUrl(url: string): boolean {
     // 桥接失败时继续走浏览器兜底
   }
   try {
-    window.open(href, "_blank", "noopener,noreferrer");
+    const opened = window.open(href, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }
     return true;
   } catch (_) {
     return false;
@@ -33,6 +43,10 @@ export function attachExternalLinkInterceptor(
 ): () => void {
   function interceptExternalLink(event: MouseEvent): void {
     if (event.defaultPrevented) return;
+    if (
+      (event.button !== undefined && event.button !== 0) ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+    ) return;
     const target = event.target as Element | null;
     const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
     if (!anchor) return;

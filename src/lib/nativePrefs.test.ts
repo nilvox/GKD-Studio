@@ -148,7 +148,7 @@ describe("nativePrefs", () => {
     expect(() => hydrateMirroredPrefs()).not.toThrow();
   });
 
-  it("propagates primary localStorage write failures so callers such as saveCustomScenarios can roll back", () => {
+  it("uses the native mirror when localStorage fails and keeps a single readable value", () => {
     const quotaError = new Error("QuotaExceededError");
     const failingStorage = createMemoryStorage();
     failingStorage.setItem = () => {
@@ -158,9 +158,9 @@ describe("nativePrefs", () => {
 
     expect(() =>
       writeMirroredPref("gkd-rule-studio-custom-scenarios", "[]"),
-    ).toThrow(quotaError);
-    // 仍尽力写入原生镜像，不吞掉主存储异常
+    ).not.toThrow();
     expect(nativeStore.get("gkd-rule-studio-custom-scenarios")).toBe("[]");
-    expect(() => saveCustomScenarios([])).toThrow(quotaError);
+    expect(readMirroredPref("gkd-rule-studio-custom-scenarios")).toBe("[]");
+    expect(() => saveCustomScenarios([])).not.toThrow();
   });
 });

@@ -19,7 +19,9 @@ import {
   shouldRetryTextOnlyAfterMultimodalError,
   stripAiMessageImages,
   extractAiResponseContent,
+  extractAiFinishReason,
   extractAiTokenUsage,
+  parseSseResponseBody,
   AiCandidateParseError,
   categorizeAiError,
   upsertAiProfile,
@@ -450,6 +452,100 @@ describe("ai model helpers", () => {
         choices: [{ text: "{ candidates: [] }" }],
       }),
     ).toBe("{ candidates: [] }");
+
+    expect(
+      extractAiResponseContent({
+        choices: [
+          {
+            message: {
+              content: [
+                { type: "text", text: '{"candidates"' },
+                { type: "text", text: ":[]}" },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toBe('{"candidates":[]}');
+  });
+
+  it("caps parsed AI candidate count", () => {
+    const candidates = Array.from({ length: 20 }, (_, index) => ({
+      id: `c${index}`,
+      title: `候选 ${index}`,
+      summary: "",
+      risk: "",
+      app: appDraft(),
+    }));
+    expect(
+      parseAiCandidates(JSON.stringify({ candidates })).length,
+    ).toBe(8);
+  });
+
+  it("aggregates SSE delta content, finish_reason and usage", () => {
+    const body = [
+      {
+        choices: [
+          {
+            delta: {
+              content: [{ type: "text", text: '{"candidates"' }],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          {
+            delta: {
+              content: [{ type: "text", text: ":[]}" }],
+            },
+          },
+        ],
+      },
+      {
+        choices: [{ finish_reason: "length" }],
+        usage: {
+          prompt_tokens: 100,
+          completion_tokens: 50,
+          total_tokens: 150,
+        },
+      },
+    ]
+      .map((chunk) => `data: ${JSON.stringify(chunk)}`)
+      .concat("data: [DONE]")
+      .join("\n");
+
+    const parsed = parseSseResponseBody(body);
+    expect(parsed).not.toBeNull();
+    expect(extractAiResponseContent(parsed)).toBe('{"candidates":[]}');
+    expect(extractAiFinishReason(parsed)).toBe("length");
+    expect(extractAiTokenUsage(parsed)).toEqual({
+      promptTokens: 100,
+      completionTokens: 50,
+      totalTokens: 150,
+    });
+  });
+
+  it("caps oversized feedback context while preserving the format instruction", () => {
+    const messages = buildAiFeedbackMessages({
+      mode: "single",
+      originalPrompt: "test prompt",
+      candidate: {
+        id: "c1",
+        title: "测试版 A",
+        summary: "",
+        risk: "",
+        app: appDraft(),
+      },
+      result: "not-triggered",
+      note: "x".repeat(50000),
+    });
+    const userMsg = messages.find((message) => message.role === "user");
+    expect(userMsg).toBeDefined();
+    if (userMsg && typeof userMsg.content === "string") {
+      expect(userMsg.content.length).toBeLessThanOrEqual(32100);
+      expect(userMsg.content).toContain("candidates 数组");
+    }
   });
 
   it("builds generate and feedback chat messages with the strict JSON contract", () => {

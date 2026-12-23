@@ -13,7 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
-import { useSheetResize } from "../lib/useSheetResize";
+import { useSheetResize } from "./hooks/useSheetResize";
 import "./SheetSelectHost.css";
 
 export interface SheetSelectOption {
@@ -489,7 +489,6 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
         >
           <div
             className="sheet-select-handle sheet-resize-handle"
-            aria-hidden="true"
             {...handleProps}
           />
           <div className="sheet-select-head">

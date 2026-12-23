@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BookOpen, ListChecks, Settings, Smartphone, Star, X } from "lucide-react";
-import { useSheetResize } from "../../lib/useSheetResize";
+import { useSheetResize } from "../hooks/useSheetResize";
 import { ModalLayer } from "../ModalLayer";
 
 const USAGE_GUIDE_STEPS = [
@@ -38,7 +38,6 @@ export function UsageGuideSheet({ open, onClose }: { open: boolean; onClose: () 
       >
         <div
           className="gkd-sheet-handle sheet-resize-handle"
-          aria-hidden="true"
           {...handleProps}
         />
         <div className="gkd-sheet-head">

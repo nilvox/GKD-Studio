@@ -60,8 +60,14 @@ function parseLeadingInlineFlags(source: string): {
   let ignoreCase = false;
   let multiline = false;
   let dotAll = false;
+  let leadingAnchors = "";
 
-  while (rest.startsWith("(?")) {
+  while (true) {
+    if (rest.startsWith("^")) {
+      leadingAnchors += "^";
+      rest = rest.slice(1);
+      continue;
+    }
     const match = /^\(\?([imsuxdU-]+)\)/.exec(rest);
     if (!match) break;
     const rawFlags = match[1];
@@ -78,7 +84,7 @@ function parseLeadingInlineFlags(source: string): {
     rest = rest.slice(match[0].length);
   }
 
-  return { body: rest, ignoreCase, multiline, dotAll };
+  return { body: leadingAnchors + rest, ignoreCase, multiline, dotAll };
 }
 
 /**
@@ -109,6 +115,11 @@ export function createJsRegexToMatches(source: string): (input: string) => boole
     }
   }
 
-  const regex = new RegExp(`^(?:${body})$`, flags);
-  return (input: string) => regex.test(input);
+  const regex = new RegExp(`(?:${body})`, flags);
+  return (input: string) => {
+    const match = regex.exec(input);
+    return Boolean(
+      match && match.index === 0 && match[0].length === input.length,
+    );
+  };
 }

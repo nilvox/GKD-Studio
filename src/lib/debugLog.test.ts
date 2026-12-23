@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearDebugLog,
+  collectConfiguredSecrets,
   debugLog,
   exportDebugReport,
   flushToAdbHelper,
@@ -186,5 +187,52 @@ describe("debugLog secret redaction", () => {
     expect(bodyText).not.toContain("adb-secret-token-123");
     expect(bodyText).not.toContain("sk-adb-1234567890abcdef");
     expect(bodyText).toContain("[REDACTED]");
+  });
+
+  it("collects configured secrets from the native mirror when localStorage lacks them", () => {
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    const native = new Map<string, string>([
+      [
+        "gkd-rule-studio-ai-config",
+        JSON.stringify({ apiKey: "native-secret-12345678" }),
+      ],
+    ]);
+    (globalThis as { window?: unknown }).window = {
+      GkdAndroidBridge: {
+        getNativeUiPref: (key: string) => native.get(key) ?? "",
+        setNativeUiPref: (key: string, value: string) => {
+          native.set(key, value);
+        },
+        removeNativeUiPref: (key: string) => {
+          native.delete(key);
+        },
+      },
+    };
+    try {
+      expect(collectConfiguredSecrets()).toContain("native-secret-12345678");
+    } finally {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  it("continues flushing new entries after trimming at the 500-entry cap", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    for (let index = 0; index < 500; index += 1) {
+      debugLog("sync", `entry-${index}`);
+    }
+    expect(await flushToAdbHelper()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    debugLog("sync", "after-trim");
+    expect(await flushToAdbHelper()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const payload = JSON.parse(String(init.body)) as {
+      entries: Array<{ action: string }>;
+    };
+    expect(payload.entries.map((entry) => entry.action)).toEqual(["after-trim"]);
   });
 });

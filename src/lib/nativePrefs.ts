@@ -19,6 +19,7 @@ export const MIRRORED_APP_PREF_KEYS = [
   "gkd-rule-studio-snapshot-names",
   "gkd-rule-studio-custom-scenarios",
   "gkd-rule-studio-inline-testing",
+  "gkd-rule-studio-snapshot-memory",
   "gkd-studio-compose-defaults",
   "gkd-studio-compose-snapshot-urls",
   "gkd-studio-compose-example-urls",
@@ -52,13 +53,15 @@ function readNativePref(key: string): string | null {
   }
 }
 
-function writeNativePref(key: string, value: string): void {
+function writeNativePref(key: string, value: string): boolean {
   const bridge = getBridge();
-  if (typeof bridge?.setNativeUiPref !== "function") return;
+  if (typeof bridge?.setNativeUiPref !== "function") return false;
   try {
     bridge.setNativeUiPref(key, value);
+    return true;
   } catch {
     // 原生不可用时静默降级，不阻断 Web 端继续保存。
+    return false;
   }
 }
 
@@ -106,6 +109,7 @@ export function readMirroredPref(key: string): string | null {
  */
 export function writeMirroredPref(key: string, value: string): void {
   const store = safeLocalStorage();
+  const previousNative = readNativePref(key);
   let localError: unknown = null;
   if (store) {
     try {
@@ -115,10 +119,24 @@ export function writeMirroredPref(key: string, value: string): void {
       localError = cause;
     }
   }
-  writeNativePref(key, value);
-  if (localError !== null) {
-    throw localError;
+  const nativeOk = writeNativePref(key, value);
+  if (localError === null) return;
+
+  if (nativeOk) {
+    if (!store) return;
+    try {
+      store.removeItem(key);
+      if (store.getItem(key) === null) return;
+    } catch {
+      // 主存无法清理，下面回滚原生镜像。
+    }
+    if (previousNative === null) {
+      deleteNativePref(key);
+    } else {
+      writeNativePref(key, previousNative);
+    }
   }
+  throw localError;
 }
 
 /**

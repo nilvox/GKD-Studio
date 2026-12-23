@@ -6,6 +6,7 @@ describe("createJsRegexToMatches", () => {
     const matcher = createJsRegexToMatches("跳过");
     expect(matcher("跳过")).toBe(true);
     expect(matcher("点击跳过")).toBe(false);
+    expect(matcher("跳过\n")).toBe(false);
   });
 
   it("支持 Kotlin 常见的 (?is) / (?i) / (?m) 前置内联标志", () => {
@@ -20,6 +21,13 @@ describe("createJsRegexToMatches", () => {
     const multiline = createJsRegexToMatches("(?ms).*^关闭$.*");
     expect(multiline("第一行\n关闭\n最后一行")).toBe(true);
     expect(multiline("第一行\n关闭按钮\n最后一行")).toBe(false);
+
+    const anchoredInline = createJsRegexToMatches("^(?i)skip$");
+    expect(anchoredInline("SKIP")).toBe(true);
+    expect(anchoredInline("xSKIP")).toBe(false);
+
+    const multilineOnly = createJsRegexToMatches("(?m)跳过");
+    expect(multilineOnly("x\n跳过")).toBe(false);
   });
 
   it("支持 \\A / \\z 锚点且非法正则时抛出异常", () => {

@@ -28,20 +28,19 @@ class RenderErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error): void {
-    void error;
+    try {
+      debugLog(
+        "error",
+        "render:unhandled",
+        String(error.message || error),
+      );
+    } catch {
+      // 调试日志本身失败时不再阻止错误页渲染
+    }
   }
 
   render(): ReactNode {
     if (this.state.error) {
-      try {
-        debugLog(
-          "error",
-          "render:unhandled",
-          String(this.state.error.message || this.state.error),
-        );
-      } catch {
-        // 调试日志本身失败时不再阻止错误页渲染
-      }
       return (
         <div
           style={{

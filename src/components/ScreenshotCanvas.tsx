@@ -178,6 +178,7 @@ export function ScreenshotCanvas({
 
   useEffect(() => {
     const release = () => releaseDragCapture(true);
+    const commit = () => commitDragCapture();
     const releaseSwipeCommit = () => releaseSwipeHandleDrag(true);
     const releaseSwipeDiscard = () => releaseSwipeHandleDrag(false);
     const moveSwipe = (event: globalThis.PointerEvent) => {
@@ -187,11 +188,11 @@ export function ScreenshotCanvas({
       moveSwipeHandleToClient(event.clientX, event.clientY);
     };
     window.addEventListener("pointermove", moveSwipe);
-    window.addEventListener("pointerup", release);
+    window.addEventListener("pointerup", commit);
     window.addEventListener("pointerup", releaseSwipeCommit);
     window.addEventListener("pointercancel", release);
     window.addEventListener("pointercancel", releaseSwipeDiscard);
-    window.addEventListener("touchend", release);
+    window.addEventListener("touchend", commit);
     window.addEventListener("touchend", releaseSwipeCommit);
     window.addEventListener("touchcancel", release);
     window.addEventListener("touchcancel", releaseSwipeDiscard);
@@ -205,11 +206,11 @@ export function ScreenshotCanvas({
       releaseSwipeHandleDrag(false);
       releaseDragCapture(true);
       window.removeEventListener("pointermove", moveSwipe);
-      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointerup", commit);
       window.removeEventListener("pointerup", releaseSwipeCommit);
       window.removeEventListener("pointercancel", release);
       window.removeEventListener("pointercancel", releaseSwipeDiscard);
-      window.removeEventListener("touchend", release);
+      window.removeEventListener("touchend", commit);
       window.removeEventListener("touchend", releaseSwipeCommit);
       window.removeEventListener("touchcancel", release);
       window.removeEventListener("touchcancel", releaseSwipeDiscard);
@@ -364,12 +365,8 @@ export function ScreenshotCanvas({
         )
       : lastDragPointRef.current;
 
-    releaseDragCapture(false);
-    if (nextPoint) {
-      onPointSelected(nextPoint);
-      scheduleHideMagnifier();
-      startIdleCooldown();
-    }
+    lastDragPointRef.current = nextPoint ?? null;
+    commitDragCapture();
   }
 
   function handlePointerCancel(event: ReactPointerEvent<HTMLDivElement>): void {
@@ -403,6 +400,19 @@ export function ScreenshotCanvas({
     }
     if (hideMagnifier) clearMagnifier();
     if (!hideMagnifier) startIdleCooldown();
+  }
+
+  function commitDragCapture(): void {
+    if (dragPointerIdRef.current === null) return;
+    const point = lastDragPointRef.current;
+    if (!point) {
+      releaseDragCapture(true);
+      return;
+    }
+    releaseDragCapture(false);
+    onPointSelected(point);
+    scheduleHideMagnifier();
+    startIdleCooldown();
   }
 
   function clearSwipeWatchdogTimer(): void {

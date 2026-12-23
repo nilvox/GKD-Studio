@@ -63,6 +63,8 @@ function collectPlanSelectors(plan: SelectorPlan): SimpleSelector[] {
       return [plan.context, plan.target];
     case "ancestorDescendant":
       return [plan.ancestor, plan.descendant];
+    case "expression":
+      return [];
   }
 }
 

@@ -540,6 +540,8 @@ function usesUnprotectedGenericText(plan: SelectorPlan, text: string): boolean {
         selectorUsesGenericText(plan.descendant, text) ||
         selectorUsesGenericText(plan.ancestor, text)
       );
+    case "expression":
+      return false;
   }
 }
 
@@ -710,5 +712,7 @@ function getPlanSelectors(plan: SelectorPlan): SimpleSelector[] {
       return [plan.context, plan.target];
     case "ancestorDescendant":
       return [plan.ancestor, plan.descendant];
+    case "expression":
+      return [];
   }
 }

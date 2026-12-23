@@ -108,6 +108,7 @@ export function buildDownloadUrls(manifest: UpdateManifest): string[] {
   const urls: string[] = [];
   for (const url of [manifest.apkUrl, ...(manifest.mirrors ?? [])]) {
     if (!url || seen.has(url)) continue;
+    if (!/^https:\/\//i.test(url)) continue;
     seen.add(url);
     urls.push(url);
   }
@@ -132,21 +133,21 @@ export async function fetchUpdateManifest(): Promise<UpdateManifest> {
   for (const url of buildManifestUrls()) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), UPDATE_CHECK_TIMEOUT_MS);
-    let response: Response | null = null;
     try {
-      response = await fetch(url, { signal: controller.signal });
-    } catch {
-      response = null; // 网络错误/超时 → 换下一个源
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) {
+        lastHttpStatus = response.status;
+        continue;
+      }
+      // 响应体读取同样受本次超时约束，避免先回头再永久卡在 response.text()。
+      return parseUpdateManifest(await response.text());
+    } catch (cause) {
+      if (cause instanceof UpdateBridgeError || cause instanceof SyntaxError) throw cause;
+      // 网络错误/超时或 body 读取失败 → 换下一个源
+      continue;
     } finally {
       window.clearTimeout(timer);
     }
-    if (!response) continue;
-    if (!response.ok) {
-      lastHttpStatus = response.status;
-      continue;
-    }
-    // 已拿到响应体：解析失败（清单格式错误）直接抛出，不再换源。
-    return parseUpdateManifest(await response.text());
   }
   if (lastHttpStatus !== null) {
     throw new UpdateBridgeError(`检查更新失败:HTTP ${lastHttpStatus}`);
@@ -258,9 +259,9 @@ export function downloadApk(
   }
   // 没有 sha256 就无法校验下载到的 APK，宁可拒绝也不装一个未校验的包。
   const sha256 = typeof manifest.sha256 === "string" ? manifest.sha256.trim() : "";
-  if (!sha256) {
+  if (!/^[a-fA-F0-9]{64}$/.test(sha256)) {
     return Promise.reject(
-      new UpdateBridgeError("版本清单缺少 sha256，拒绝安装未经校验的安装包"),
+      new UpdateBridgeError("版本清单缺少有效的 sha256，拒绝安装未经校验的安装包"),
     );
   }
   const bridge = window.GkdAndroidBridge as { downloadApk?: unknown } | undefined;
@@ -284,7 +285,11 @@ export function downloadApk(
       settled = true;
       cleanup();
       if (result.ok === true) {
-        resolve(typeof result.path === "string" ? result.path : "");
+        if (typeof result.path === "string" && result.path.trim()) {
+          resolve(result.path);
+        } else {
+          reject(new UpdateBridgeError("下载完成但安装包路径为空"));
+        }
       } else {
         reject(
           new UpdateBridgeError(

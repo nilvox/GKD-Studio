@@ -28,7 +28,7 @@ import {
 } from "../lib/aiModel";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { redactSecrets } from "../lib/secretRedaction";
-import { useSheetResize } from "../lib/useSheetResize";
+import { useSheetResize } from "./hooks/useSheetResize";
 import {
   DEFAULT_AI_AUTO_TUNE_FIELDS,
   createEmptyAiModelConfig,
@@ -117,6 +117,7 @@ export const AndroidAiConfigDialog = forwardRef<
   const [modelSearchQuery, setModelSearchQuery] = useState("");
   const [modelsLoading, setModelsLoading] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
+  const copiedMessageTimerRef = useRef<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<"baseURL" | "apiKey" | "model", string>>
   >({});
@@ -151,6 +152,10 @@ export const AndroidAiConfigDialog = forwardRef<
   useEffect(
     () => () => {
       onModelPickerOpenChangeRef.current?.(false);
+      if (copiedMessageTimerRef.current !== null) {
+        window.clearTimeout(copiedMessageTimerRef.current);
+        copiedMessageTimerRef.current = null;
+      }
     },
     [],
   );
@@ -646,7 +651,6 @@ export const AndroidAiConfigDialog = forwardRef<
             >
               <div
                 className="sheet-select-handle sheet-resize-handle"
-                aria-hidden="true"
                 {...modelPickerSheet.handleProps}
               />
               <div className="sheet-select-head">
@@ -733,7 +737,13 @@ export const AndroidAiConfigDialog = forwardRef<
                   }),
                 );
                 setCopiedMessage(true);
-                window.setTimeout(() => setCopiedMessage(false), 1500);
+                if (copiedMessageTimerRef.current !== null) {
+                  window.clearTimeout(copiedMessageTimerRef.current);
+                }
+                copiedMessageTimerRef.current = window.setTimeout(() => {
+                  copiedMessageTimerRef.current = null;
+                  setCopiedMessage(false);
+                }, 1500);
               }}
             >
               {copiedMessage ? <Check size={14} /> : <Copy size={14} />}

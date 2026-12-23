@@ -74,6 +74,6 @@ describe("node stats and nullAttr normalization", () => {
     expect(missing?.attr.name).toBe("");
     expect(snapshot.nodeById.get(1)?.children).toEqual([2]);
     expect(getSnapshotNodeStats(snapshot).missingAttr).toBe(1);
-    expect(getSnapshotNodeStats(snapshot).zeroSize).toBe(1);
+    expect(getSnapshotNodeStats(snapshot).zeroSize).toBe(0);
   });
 });

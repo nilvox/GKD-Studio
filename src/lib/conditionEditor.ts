@@ -11,7 +11,7 @@ import type {
 } from "../types/ruleDraft";
 import { scoreCandidate } from "./riskScoring";
 import { RULE_ACTION_NAMES } from "../data/ruleSettings";
-import { canSelectorFastQuery } from "./selectorAdapter";
+import { canSelectorFastQuery, validateGkdSelectorSyntax } from "./selectorAdapter";
 import { validateAppRuleAgainstSnapshot } from "./selectorMatcher";
 import { serializePlan } from "./selectorSerialize";
 import { normalizeSwipeArgForCompare } from "./swipeExpression";
@@ -69,6 +69,8 @@ export interface ConditionEditorResult {
   validation: SelectorValidation | null;
   error?: string;
   normalizations?: string[];
+  /** 可选的倒计时精确文本转换，需用户显式确认后才能应用。 */
+  countdownSuggestions?: string[];
   /** 条件可编辑，但这些执行字段只在 JSON 中保留。 */
   preservedRuleFields?: string[];
   /** 条件编辑不会改写这些字段；仅在 JSON 中展示。 */
@@ -228,8 +230,9 @@ export function applyConditionEditorDraft(input: {
   snapshot: ParsedGkdSnapshot;
   candidate: SelectorCandidate;
   draft: ConditionEditorDraft;
+  allowCountdownContains?: boolean;
 }): ConditionEditorResult {
-  const { snapshot, candidate, draft } = input;
+  const { snapshot, candidate, draft, allowCountdownContains = false } = input;
   const model = createConditionEditorModel(candidate);
   if (!model.supported) {
     return {
@@ -239,7 +242,7 @@ export function applyConditionEditorDraft(input: {
     };
   }
 
-  const normalized = normalizeDraft(draft);
+  const normalized = normalizeDraft(draft, allowCountdownContains);
   const invalidType = selectorParts(normalized.draft).find(
     (selector) => {
       const typeName = selector.typeName.trim();
@@ -316,10 +319,103 @@ export function applyConditionEditorDraft(input: {
     candidate: canApply ? previewCandidate : null,
     previewCandidate,
     validation,
+    ...(normalized.countdownSuggestions.length > 0
+      ? { countdownSuggestions: normalized.countdownSuggestions }
+      : {}),
     ...(!canApply ? { error: validation.diagnostics?.[0] || "当前规则没有点击目标，不能应用。" } : {}),
     preservedRuleFields: readOnlyRuleFields,
     preservedActionPlanFields: preservedActionPlanFields(candidate),
     ...(allNormalizations.length > 0 ? { normalizations: allNormalizations } : {}),
+  };
+}
+
+/**
+ * 完整选择器编辑器应用入口：不把官方 AST 压回简单表单，
+ * 用 expression plan 保存源码并继续走同一套官方校验/候选评分。
+ */
+export function applySelectorExpressionDraft(input: {
+  snapshot: ParsedGkdSnapshot;
+  candidate: SelectorCandidate;
+  sources: string[];
+}): ConditionEditorResult {
+  const { snapshot, candidate } = input;
+  const sources = input.sources.map((source) => source.trim());
+  if (sources.length === 0 || sources.some((source) => !source)) {
+    return {
+      candidate: null,
+      validation: null,
+      error: "至少需要一条非空选择器。",
+    };
+  }
+  const syntaxErrors = sources
+    .map((source, index) => {
+      const error = validateGkdSelectorSyntax(source);
+      return error ? `第 ${index + 1} 条选择器语法错误：${error}` : "";
+    })
+    .filter(Boolean);
+  if (syntaxErrors.length > 0) {
+    return { candidate: null, validation: null, error: syntaxErrors.join("；") };
+  }
+
+  const plan: SelectorPlan = { kind: "expression", sources: [...sources] };
+  const matches = [...sources];
+  const allFastQuery = matches.every(canSelectorFastQuery);
+  const rule: RuleDraft = { ...candidate.rule, matches };
+  const extraNotes: string[] = [];
+  if (rule.fastQuery === true && !allFastQuery) {
+    delete rule.fastQuery;
+    extraNotes.push("当前选择器不支持 fastQuery，已自动关闭 fastQuery。");
+  }
+  const validation = validateAppRuleAgainstSnapshot(snapshot, {
+    id: snapshot.appId,
+    name: snapshot.appInfo?.name ?? snapshot.appId,
+    groups: [{ key: 0, name: "selector-editor", rules: [rule] }],
+  })[0];
+  const canApply = validation.status === "satisfied" && validation.hitCount > 0;
+  const actionPlan = actionPlanFromRule(rule, candidate.actionPlan);
+  const risk = scoreCandidate({
+    baseScore: candidate.baseScore,
+    snapshot,
+    plan,
+    rule,
+    validation,
+    allowNoActivityIds: Boolean(
+      rule.actionMaximum === 1 && (rule.matchTime ?? 0) <= 10000,
+    ),
+  });
+  const content = JSON.stringify({ plan, rule, actionPlan });
+  const debugReasons = [
+    ...candidate.debugReasons.filter((reason) => !reason.startsWith("matches: ")),
+    `matches: ${matches.join(" && ")}`,
+    ...extraNotes,
+  ];
+  const preserved = preservedRuleFields(candidate);
+  const previewCandidate: SelectorCandidate = {
+    ...candidate,
+    id: `${candidate.id}-edited-${shortHash(content)}`,
+    plan,
+    rule,
+    actionPlan,
+    validation,
+    risk,
+    riskNotes: [
+      ...candidate.riskNotes,
+      ...(preserved.length > 0
+        ? [`执行字段保持不变：${preserved.join("、")}`]
+        : []),
+    ],
+    debugReasons,
+  };
+  return {
+    candidate: canApply ? previewCandidate : null,
+    previewCandidate,
+    validation,
+    ...(canApply
+      ? {}
+      : { error: validation.diagnostics?.[0] || "当前规则没有点击目标，不能应用。" }),
+    preservedRuleFields: preserved,
+    preservedActionPlanFields: preservedActionPlanFields(candidate),
+    ...(extraNotes.length > 0 ? { normalizations: extraNotes } : {}),
   };
 }
 
@@ -398,6 +494,8 @@ function draftFromPlan(
       return unsupported("多段默认点击目标链不能无损简化成一组 AND 条件。");
     case "ancestorDescendant":
       return unsupported("任意深度祖先关系不能由单一父子上下文完整表示。");
+    case "expression":
+      return unsupported("完整选择器计划请使用完整选择器编辑器。");
   }
 }
 
@@ -456,22 +554,39 @@ function selectorFromSimple(selector: SimpleSelector): ConditionEditorSelector |
   };
 }
 
-function normalizeDraft(input: ConditionEditorDraft): {
+function normalizeDraft(input: ConditionEditorDraft, allowCountdownContains: boolean): {
   draft: ConditionEditorDraft;
   notes: string[];
+  countdownSuggestions: string[];
 } {
   const notes: string[] = [];
-  const target = normalizeSelector(input.target, notes);
+  const countdownSuggestions: string[] = [];
+  const target = normalizeSelector(
+    input.target,
+    notes,
+    allowCountdownContains,
+    countdownSuggestions,
+  );
   let relation = input.relation;
   if (relation.kind !== "none") {
-    relation = { ...relation, context: normalizeSelector(relation.context, notes) };
+    relation = {
+      ...relation,
+      context: normalizeSelector(
+        relation.context,
+        notes,
+        allowCountdownContains,
+        countdownSuggestions,
+      ),
+    };
   }
-  return { draft: { target, relation }, notes };
+  return { draft: { target, relation }, notes, countdownSuggestions };
 }
 
 function normalizeSelector(
   input: ConditionEditorSelector,
   notes: string[],
+  allowCountdownContains: boolean,
+  countdownSuggestions: string[],
 ): ConditionEditorSelector {
   return {
     typeName: input.typeName.trim(),
@@ -480,8 +595,13 @@ function normalizeSelector(
     conditions: input.conditions.map((condition) => {
       const countdown = countdownPattern(condition.value);
       if (condition.attr === "text" && condition.op === "eq" && countdown) {
-        notes.push('倒计时文本已改为包含“跳过”，避免锁定秒数。');
-        return { ...condition, attr: "text", op: "contains", value: countdown };
+        if (allowCountdownContains) {
+          notes.push('倒计时文本已改为包含“跳过”，避免锁定秒数。');
+          return { ...condition, attr: "text", op: "contains", value: countdown };
+        }
+        countdownSuggestions.push(condition.value.trim());
+        notes.push('检测到倒计时精确文本；如要避免锁定秒数，请点击“改为包含匹配”后再应用。');
+        return { ...condition, value: condition.value };
       }
       return { ...condition, value: condition.value };
     }),

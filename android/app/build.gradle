@@ -27,8 +27,8 @@ android {
         applicationId "com.gkdstudio.rulestudio72"
         minSdk 23
         targetSdk 35
-        versionCode 30000
-        versionName "0.3.0"
+        versionCode 30001
+        versionName "0.3.1"
         manifestPlaceholders = [appLabel: "@string/app_name"]
     }
 

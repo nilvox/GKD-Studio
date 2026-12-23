@@ -57,9 +57,9 @@ export function saveInlineTestingState(state: InlineRuleTestingState): void {
 }
 
 export function loadSnapshotWorkspaceMemory(): Record<string, SnapshotWorkspaceMemory> {
-  const raw = localStorage.getItem(SNAPSHOT_MEMORY_STORAGE_KEY);
-  if (!raw) return {};
   try {
+    const raw = readMirroredPref(SNAPSHOT_MEMORY_STORAGE_KEY);
+    if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, SnapshotWorkspaceMemory>;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return parsed;
@@ -71,5 +71,9 @@ export function loadSnapshotWorkspaceMemory(): Record<string, SnapshotWorkspaceM
 export function saveSnapshotWorkspaceMemory(
   memory: Record<string, SnapshotWorkspaceMemory>,
 ): void {
-  localStorage.setItem(SNAPSHOT_MEMORY_STORAGE_KEY, JSON.stringify(memory));
+  try {
+    writeMirroredPref(SNAPSHOT_MEMORY_STORAGE_KEY, JSON.stringify(memory));
+  } catch {
+    // 存储受限或配额已满时保留当前会话内存态，避免阻断节点选择和规则编辑。
+  }
 }

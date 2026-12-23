@@ -1,8 +1,14 @@
 import JSON5 from "json5";
 import { describe, expect, it } from "vitest";
 import type { NormalizedSnapshotNode, ParsedGkdSnapshot } from "../types/gkdSnapshot";
-import { composeAppRuleDraft, createComposeStep, stringifyRuleOutput } from "./ruleComposer";
-import { validateAppRuleDraft } from "./gkdRuleValidation";
+import {
+  composeAppRuleDraft,
+  composeGlobalRuleGroup,
+  createComposeStep,
+  stringifyGlobalRuleOutput,
+  stringifyRuleOutput,
+} from "./ruleComposer";
+import { validateAppRuleDraft, validateGlobalRuleGroup } from "./gkdRuleValidation";
 
 function makeSnapshot(): ParsedGkdSnapshot {
   const node: NormalizedSnapshotNode = {
@@ -126,6 +132,80 @@ describe("rule composer official control fields", () => {
       strict: true,
       validateSelectors: false,
     }).valid).toBe(true);
+  });
+
+  it("composes a from-scratch global rule group without app scope fields", () => {
+    const snapshot = makeSnapshot();
+    const step = createComposeStep(snapshot, 1, "step-global");
+    expect(step).not.toBeNull();
+    if (!step) return;
+    const result = composeGlobalRuleGroup({
+      snapshot,
+      steps: [{
+        ...step,
+        action: "click",
+        matchAnyApp: true,
+        matchLauncher: true,
+        apps: [{ id: "com.demo", enable: true }],
+      }],
+      scope: "global",
+      group: {
+        name: "全局关闭弹窗",
+        desc: "任意应用可用",
+        matchAnyApp: false,
+        matchLauncher: false,
+        matchSystemApp: true,
+        apps: [{ id: "com.demo", enable: true }],
+        disableIfAppGroupMatch: "应用内规则",
+        actionDelay: 100,
+        versionCode: { minimum: 1 },
+      },
+    });
+
+    expect(result.draft).toBeNull();
+    expect(result.globalGroup).not.toBeNull();
+    if (!result.globalGroup) return;
+    expect(result.globalGroup).toMatchObject({
+      key: 0,
+      name: "全局关闭弹窗",
+      matchAnyApp: false,
+      matchLauncher: false,
+      matchSystemApp: true,
+      apps: [{ id: "com.demo", enable: true }],
+      disableIfAppGroupMatch: "应用内规则",
+      actionDelay: 100,
+    });
+    expect(result.globalGroup).not.toHaveProperty("activityIds");
+    expect(result.globalGroup).not.toHaveProperty("versionCode");
+    const rule = result.globalGroup.rules[0];
+    expect(rule).not.toHaveProperty("activityIds");
+    expect(rule).not.toHaveProperty("versionCode");
+    expect(rule).toMatchObject({
+      matches: ['Button[vid="ok"][text="确定"]'],
+      action: "click",
+      matchAnyApp: true,
+      matchLauncher: true,
+      apps: [{ id: "com.demo", enable: true }],
+    });
+    expect(validateGlobalRuleGroup(result.globalGroup, {
+      strict: true,
+      validateSelectors: false,
+    }).valid).toBe(true);
+    const parsedGroup = JSON5.parse(result.json5) as Record<string, unknown>;
+    expect(parsedGroup).toMatchObject({
+      key: 0,
+      name: "全局关闭弹窗",
+      matchAnyApp: false,
+      matchLauncher: false,
+      matchSystemApp: true,
+    });
+    const parsedRule = (parsedGroup.rules as Array<Record<string, unknown>>)[0];
+    expect(parsedRule.matches).toBe('Button[vid="ok"][text="确定"]');
+    expect(parsedRule).not.toHaveProperty("activityIds");
+    expect(parsedRule).not.toHaveProperty("versionCode");
+    expect(JSON5.parse(stringifyGlobalRuleOutput(result.globalGroup, "rule"))).toEqual(
+      JSON.parse(JSON.stringify(parsedRule)),
+    );
   });
 
   it("does not emit extended fields when they are unset", () => {

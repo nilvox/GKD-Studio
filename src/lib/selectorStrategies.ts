@@ -26,7 +26,7 @@ import type {
 } from "../types/ruleDraft";
 import { applyActionPlanToRule, buildActionPlan } from "./actionPlan";
 import { candidateDedupeKey } from "./candidateIdentity";
-import { parseActivityIdsSetting } from "./customScenario";
+import { parseActivityIdsSetting } from "./activityIds";
 import { scoreCandidate } from "./riskScoring";
 import {
   clickableSelector,
@@ -1630,6 +1630,8 @@ function ensureSwipeVisibleToUser(plan: SelectorPlan): SelectorPlan {
       return { ...plan, target: addVisibleToUser(plan.target) };
     case "ancestorDescendant":
       return { ...plan, descendant: addVisibleToUser(plan.descendant) };
+    case "expression":
+      return plan;
   }
 }
 

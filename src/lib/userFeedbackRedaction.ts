@@ -7,6 +7,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   type FeedbackRect,
 } from "./userFeedbackTypes";
+import { readBlobAsArrayBuffer } from "./blobBytes";
 
 const REDACTED = "[REDACTED]";
 const HIDDEN_PLACEHOLDER = "[已隐藏]";
@@ -121,7 +122,7 @@ export async function renderRedactedScreenshot(
   if (blob.size > MAX_ATTACHMENT_BYTES) {
     throw new Error("处理后的截图超过 8 MiB，请缩小后重试。");
   }
-  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
+  return bytesToBase64(new Uint8Array(await readBlobAsArrayBuffer(blob)));
 }
 
 function uniqueTexts(values: string[]): string[] {

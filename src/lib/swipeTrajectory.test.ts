@@ -145,7 +145,7 @@ describe("SwipeTrajectoryBar pure helpers", () => {
     });
   });
 
-  it("switches anchor by pixel-equivalent ratios and falls back on broken drafts", () => {
+  it("switches anchor by pixel-equivalent ratios and preserves broken drafts", () => {
     const snapshot = makeSnapshot();
     const trigger = snapshot.nodeById.get(1) ?? null;
     const env = buildCoordinateEnv(snapshot, trigger);
@@ -221,15 +221,16 @@ describe("SwipeTrajectoryBar pure helpers", () => {
       end: {},
       duration: 200,
     };
-    const fallback = switchSwipeAnchorDraft(
+    const preserved = switchSwipeAnchorDraft(
       broken,
       "node",
       snapshot,
       trigger,
     );
-    expect(fallback.anchor).toBe("node");
-    expect(fallback.direction).toBe("left");
-    expect(fallback.duration).toBe(200);
+    expect(preserved).toBe(broken);
+    expect(preserved.anchor).toBe("custom");
+    expect(preserved.direction).toBe("left");
+    expect(preserved.duration).toBe(200);
   });
 
   it("derives editable drafts from swipeArg and keeps press-only read-only direction", () => {

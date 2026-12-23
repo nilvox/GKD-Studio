@@ -32,6 +32,11 @@ export async function extensionFetch(
       responseType: options.responseType,
       timeout: options.timeout ?? 8000,
       onload(response) {
+        if (!response.status) {
+          reject(new TypeError("GM_XHR 网络请求失败"));
+          return;
+        }
+        try {
         const bodyValue =
           response.response ?? response.responseText ?? null;
         const nextResponse = new Response(bodyValue, {
@@ -45,6 +50,9 @@ export async function extensionFetch(
           });
         }
         resolve(nextResponse);
+        } catch (cause) {
+          reject(cause instanceof Error ? cause : new TypeError("GM_XHR 响应解析失败"));
+        }
       },
       onerror(cause) {
         reject(new TypeError("GM_XHR 网络请求失败", { cause }));
@@ -81,13 +89,23 @@ export async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const externalSignal = init.signal;
+  const forwardAbort = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener("abort", forwardAbort, { once: true });
+  let succeeded = false;
   try {
-    return await fetch(input, {
+    const response = await fetch(input, {
       ...init,
-      signal: init.signal ?? controller.signal,
+      signal: controller.signal,
     });
+    succeeded = true;
+    return response;
   } finally {
-    globalThis.clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", forwardAbort);
+    // 成功拿到响应时保留超时器到超时点，让后续 response.body 读取也能被中止；
+    // 失败时立即清理，避免无意义的定时器。
+    if (!succeeded) globalThis.clearTimeout(timeout);
   }
 }
 
@@ -99,7 +117,9 @@ export async function enhancedFetch(
   try {
     return await fetchWithTimeout(input, init, options.timeout);
   } catch (cause) {
-    if (init.signal?.aborted || !hasNetworkExtension()) throw cause;
+    const method = (init.method ?? "GET").toUpperCase();
+    const safeToRetry = method === "GET" || method === "HEAD";
+    if (init.signal?.aborted || !hasNetworkExtension() || !safeToRetry) throw cause;
     return extensionFetch(input, init, options);
   }
 }

@@ -4,7 +4,7 @@
  * TypeScript 类型只在编译期生效；AI 返回的是 JSON5，必须在进入测试区或发送到
  * GKD 前再做一次真实值校验，尤其要区分 matchRoot 这类布尔字段和 selector 字符串。
  */
-import type { AppRuleDraft } from "../types/ruleDraft";
+import type { AppRuleDraft, GlobalRuleGroup } from "../types/ruleDraft";
 import { validateGkdSelectorSyntax } from "./selectorAdapter";
 import { validateGkdCoordinateExpression } from "./swipeExpression";
 
@@ -26,6 +26,12 @@ export interface GkdRuleValidationOptions {
   strict?: boolean;
   /** 是否调用本地 selector 解析器检查语法。 */
   validateSelectors?: boolean;
+  /** 订阅级校验时传入全局规则组 key 集合，用于检查 scopeKeys 引用。 */
+  groupKeys?: ReadonlySet<number>;
+  /** 订阅级校验时传入组 key -> 组内规则 key，用于检查 preKeys/共享 key 引用。 */
+  ruleKeysByGroup?: ReadonlyMap<number, ReadonlySet<number>>;
+  /** 订阅库解析阶段允许引用当前组之外的规则 key（仍检查自引用/环）。 */
+  allowExternalReferences?: boolean;
 }
 
 export interface GkdRuleValidationResult {
@@ -116,6 +122,109 @@ const RULE_FIELDS = new Set([
   "swipeArg",
 ]);
 
+/**
+ * 官方 RawGlobalGroup 继承 RawCommonProps + RawGroupProps + RawGlobalRuleProps，
+ * 不包含应用规则组的 activityIds/version/action/position/swipeArg/ignoreGlobalGroupMatch。
+ */
+const GLOBAL_GROUP_FIELDS = new Set([
+  "key",
+  "name",
+  "desc",
+  "enable",
+  "rules",
+  "scopeKeys",
+  "actionCd",
+  "cd",
+  "actionDelay",
+  "delay",
+  "fastQuery",
+  "matchRoot",
+  "matchDelay",
+  "matchTime",
+  "actionMaximum",
+  "resetMatch",
+  "actionCdKey",
+  "actionMaximumKey",
+  "order",
+  "forcedTime",
+  "snapshotUrls",
+  "excludeSnapshotUrls",
+  "exampleUrls",
+  "priorityTime",
+  "priorityActionMaximum",
+  "matchAnyApp",
+  "matchLauncher",
+  "matchSystemApp",
+  "apps",
+  "disableIfAppGroupMatch",
+]);
+
+/** 官方 RawGlobalRule 继承 RawRuleProps + RawGlobalRuleProps，不包含应用作用域字段。 */
+const GLOBAL_RULE_FIELDS = new Set([
+  "key",
+  "name",
+  "preKeys",
+  "action",
+  "matches",
+  "anyMatches",
+  "excludeMatches",
+  "excludeAllMatches",
+  "enable",
+  "fastQuery",
+  "matchRoot",
+  "actionDelay",
+  "matchDelay",
+  "matchTime",
+  "actionMaximum",
+  "actionCd",
+  "cd",
+  "delay",
+  "forcedTime",
+  "resetMatch",
+  "snapshotUrls",
+  "excludeSnapshotUrls",
+  "exampleUrls",
+  "actionCdKey",
+  "actionMaximumKey",
+  "order",
+  "priorityTime",
+  "priorityActionMaximum",
+  "position",
+  "swipeArg",
+  "matchAnyApp",
+  "matchLauncher",
+  "matchSystemApp",
+  "apps",
+]);
+
+const GLOBAL_APP_FIELDS = new Set([
+  "id",
+  "enable",
+  "activityIds",
+  "excludeActivityIds",
+  "versionCode",
+  "versionCodes",
+  "excludeVersionCodes",
+  "versionName",
+  "versionNames",
+  "excludeVersionNames",
+]);
+
+const SUBSCRIPTION_FIELDS = new Set([
+  "id",
+  "name",
+  "version",
+  "author",
+  "apps",
+  "globalGroups",
+  "categories",
+  "updateUrl",
+  "checkUpdateUrl",
+  "supportUri",
+]);
+
+const CATEGORY_FIELDS = new Set(["key", "name", "enable"]);
+
 const ACTION_NAMES = new Set([
   "click",
   "clickNode",
@@ -166,11 +275,28 @@ export function validateAppRuleDraft(
       .map((group) => (isRecord(group) && Number.isSafeInteger(group.key) ? group.key : null))
       .filter((key): key is number => key !== null),
   );
+  const seenGroupKeys = new Set<number>();
+  value.groups.forEach((group, groupIndex) => {
+    if (!isRecord(group) || !Number.isSafeInteger(group.key)) return;
+    if (seenGroupKeys.has(group.key as number)) {
+      issue(
+        `app.groups[${groupIndex}].key`,
+        `规则组 key 重复：${String(group.key)}`,
+        "value",
+        issues,
+      );
+    }
+    seenGroupKeys.add(group.key as number);
+  });
+  const ruleKeysByGroup = collectRuleKeysByGroup(value.groups);
   value.groups.forEach((group, groupIndex) => {
     validateGroup(
       group,
       `app.groups[${groupIndex}]`,
-      { strict, validateSelectors, issues, groupKeys },
+      {
+        strict, validateSelectors, issues, groupKeys, ruleKeysByGroup,
+        allowExternalReferences: options.allowExternalReferences === true,
+      },
     );
   });
 
@@ -202,6 +328,8 @@ interface ValidationContext {
   validateSelectors: boolean;
   issues: GkdRuleValidationIssue[];
   groupKeys?: ReadonlySet<number>;
+  ruleKeysByGroup?: ReadonlyMap<number, ReadonlySet<number>>;
+  allowExternalReferences?: boolean;
 }
 
 interface GroupInheritedFields {
@@ -214,23 +342,39 @@ function validateGroup(
   value: unknown,
   path: string,
   context: ValidationContext,
+  variant: "app" | "global" = "app",
 ): void {
   if (!isRecord(value)) {
     issue(path, "必须是对象", "type", context.issues);
     return;
   }
 
-  checkKnownFields(value, path, GROUP_FIELDS, context.strict, context.issues);
+  checkKnownFields(
+    value,
+    path,
+    variant === "global" ? GLOBAL_GROUP_FIELDS : GROUP_FIELDS,
+    context.strict,
+    context.issues,
+  );
   requireInteger(value.key, `${path}.key`, context.issues);
   requireNonEmptyString(value.name, `${path}.name`, context.issues);
   checkOptionalString(value.desc, `${path}.desc`, context.issues);
   checkOptionalBoolean(value.enable, `${path}.enable`, context.issues);
-  checkActivityIds(value.activityIds, `${path}.activityIds`, context.issues);
-  checkActivityIds(
-    value.excludeActivityIds,
-    `${path}.excludeActivityIds`,
-    context.issues,
-  );
+  if (variant === "app") {
+    checkActivityIds(value.activityIds, `${path}.activityIds`, context.issues);
+    checkActivityIds(
+      value.excludeActivityIds,
+      `${path}.excludeActivityIds`,
+      context.issues,
+    );
+  } else {
+    validateGlobalScopeFields(value, path, context);
+    checkOptionalString(
+      value.disableIfAppGroupMatch,
+      `${path}.disableIfAppGroupMatch`,
+      context.issues,
+    );
+  }
   checkOptionalNonNegativeInteger(value.matchTime, `${path}.matchTime`, context.issues);
   checkOptionalPositiveInteger(
     value.actionMaximum,
@@ -294,24 +438,25 @@ function validateGroup(
       );
     }
   }
-  checkOptionalVersionCode(value.versionCode, `${path}.versionCode`, context.issues);
-  checkOptionalVersionCodes(value.versionCodes, `${path}.versionCodes`, context.issues);
-  checkOptionalVersionCodes(
-    value.excludeVersionCodes,
-    `${path}.excludeVersionCodes`,
-    context.issues,
-  );
-  checkOptionalVersionName(value.versionName, `${path}.versionName`, context.issues);
-  checkOptionalVersionNames(value.versionNames, `${path}.versionNames`, context.issues);
-  checkOptionalVersionNames(
-    value.excludeVersionNames,
-    `${path}.excludeVersionNames`,
-    context.issues,
-  );
-
-  checkOptionalEnum(value.action, `${path}.action`, ACTION_NAMES, context.issues);
-  checkOptionalPosition(value.position, `${path}.position`, context.issues, context.strict);
-  checkOptionalSwipeArg(value.swipeArg, `${path}.swipeArg`, context.issues, context.strict);
+  if (variant === "app") {
+    checkOptionalVersionCode(value.versionCode, `${path}.versionCode`, context.issues);
+    checkOptionalVersionCodes(value.versionCodes, `${path}.versionCodes`, context.issues);
+    checkOptionalVersionCodes(
+      value.excludeVersionCodes,
+      `${path}.excludeVersionCodes`,
+      context.issues,
+    );
+    checkOptionalVersionName(value.versionName, `${path}.versionName`, context.issues);
+    checkOptionalVersionNames(value.versionNames, `${path}.versionNames`, context.issues);
+    checkOptionalVersionNames(
+      value.excludeVersionNames,
+      `${path}.excludeVersionNames`,
+      context.issues,
+    );
+    checkOptionalEnum(value.action, `${path}.action`, ACTION_NAMES, context.issues);
+    checkOptionalPosition(value.position, `${path}.position`, context.issues, context.strict);
+    checkOptionalSwipeArg(value.swipeArg, `${path}.swipeArg`, context.issues, context.strict);
+  }
 
   if (!Array.isArray(value.rules)) {
     issue(`${path}.rules`, "必须是数组", "type", context.issues);
@@ -320,14 +465,103 @@ function validateGroup(
   if (value.rules.length === 0) {
     issue(`${path}.rules`, "至少需要一条规则", "value", context.issues);
   }
+  validateGroupRuleReferences(value, path, context);
   const groupInherited: GroupInheritedFields = {
-    action: typeof value.action === "string" ? value.action : undefined,
-    swipeArg: value.swipeArg,
-    position: value.position,
+    action: variant === "app" && typeof value.action === "string" ? value.action : undefined,
+    swipeArg: variant === "app" ? value.swipeArg : undefined,
+    position: variant === "app" ? value.position : undefined,
   };
   value.rules.forEach((rule, ruleIndex) => {
-    validateRule(rule, `${path}.rules[${ruleIndex}]`, context, groupInherited);
+    validateRule(rule, `${path}.rules[${ruleIndex}]`, context, groupInherited, variant);
   });
+}
+
+function collectRuleKeysByGroup(groups: unknown[]): Map<number, Set<number>> {
+  const result = new Map<number, Set<number>>();
+  for (const group of groups) {
+    if (!isRecord(group) || !Number.isSafeInteger(group.key)) continue;
+    const keys = new Set<number>();
+    if (Array.isArray(group.rules)) {
+      for (const rule of group.rules) {
+        if (isRecord(rule) && Number.isSafeInteger(rule.key)) {
+          keys.add(rule.key as number);
+        }
+      }
+    }
+    result.set(group.key as number, keys);
+  }
+  return result;
+}
+
+function validateGroupRuleReferences(
+  value: Record<string, unknown>,
+  path: string,
+  context: ValidationContext,
+): void {
+  const rules = Array.isArray(value.rules) ? value.rules : [];
+  const localKeys = new Set<number>();
+  const seenKeys = new Set<number>();
+  rules.forEach((rule, index) => {
+    if (!isRecord(rule) || !Number.isSafeInteger(rule.key)) return;
+    const key = rule.key as number;
+    if (seenKeys.has(key)) {
+      issue(`${path}.rules[${index}].key`, `规则 key 重复：${key}`, "value", context.issues);
+    }
+    seenKeys.add(key);
+    localKeys.add(key);
+  });
+  const scopeKeys = Array.isArray(value.scopeKeys)
+    ? value.scopeKeys.filter((key): key is number => Number.isSafeInteger(key))
+    : [];
+  const allowed = new Set<number>(localKeys);
+  if (context.ruleKeysByGroup) {
+    scopeKeys.forEach((scopeKey) => {
+      context.ruleKeysByGroup?.get(scopeKey)?.forEach((key) => allowed.add(key));
+    });
+  }
+  const allowExternal = context.allowExternalReferences === true ||
+    (!context.ruleKeysByGroup && scopeKeys.length > 0);
+  const asArray = (raw: unknown): unknown[] =>
+    raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+  rules.forEach((rule, index) => {
+    if (!isRecord(rule)) return;
+    const ruleKey = Number.isSafeInteger(rule.key) ? rule.key as number : null;
+    const preKeys = asArray(rule.preKeys).filter(
+      (key): key is number => Number.isSafeInteger(key),
+    );
+    preKeys.forEach((preKey) => {
+      if (ruleKey !== null && preKey === ruleKey) {
+        issue(`${path}.rules[${index}].preKeys`, `preKeys 不能引用自身 key=${preKey}`, "value", context.issues);
+      } else if (!allowed.has(preKey) && !allowExternal) {
+        issue(`${path}.rules[${index}].preKeys`, `preKeys 引用了不存在的规则 key=${preKey}`, "value", context.issues);
+      }
+    });
+  });
+  // 同组 preKeys 不能成环。
+  const graph = new Map<number, number[]>();
+  rules.forEach((rule) => {
+    if (!isRecord(rule) || !Number.isSafeInteger(rule.key)) return;
+    graph.set(
+      rule.key as number,
+      asArray(rule.preKeys).filter(
+        (key): key is number => Number.isSafeInteger(key) && localKeys.has(key as number),
+      ),
+    );
+  });
+  const visiting = new Set<number>();
+  const visited = new Set<number>();
+  const hasCycle = (key: number): boolean => {
+    if (visiting.has(key)) return true;
+    if (visited.has(key)) return false;
+    visiting.add(key);
+    const cyclic = (graph.get(key) ?? []).some(hasCycle);
+    visiting.delete(key);
+    visited.add(key);
+    return cyclic;
+  };
+  if ([...graph.keys()].some(hasCycle)) {
+    issue(`${path}.rules`, "preKeys 引用成环，顺序执行无法成立", "value", context.issues);
+  }
 }
 
 function validateRule(
@@ -335,23 +569,34 @@ function validateRule(
   path: string,
   context: ValidationContext,
   groupInherited: GroupInheritedFields,
+  variant: "app" | "global" = "app",
 ): void {
   if (!isRecord(value)) {
     issue(path, "必须是对象", "type", context.issues);
     return;
   }
 
-  checkKnownFields(value, path, RULE_FIELDS, context.strict, context.issues);
+  checkKnownFields(
+    value,
+    path,
+    variant === "global" ? GLOBAL_RULE_FIELDS : RULE_FIELDS,
+    context.strict,
+    context.issues,
+  );
   checkOptionalInteger(value.key, `${path}.key`, context.issues);
   checkOptionalString(value.name, `${path}.name`, context.issues);
   checkOptionalIntegerList(value.preKeys, `${path}.preKeys`, context.issues);
   checkOptionalEnum(value.action, `${path}.action`, ACTION_NAMES, context.issues);
-  checkActivityIds(value.activityIds, `${path}.activityIds`, context.issues);
-  checkActivityIds(
-    value.excludeActivityIds,
-    `${path}.excludeActivityIds`,
-    context.issues,
-  );
+  if (variant === "app") {
+    checkActivityIds(value.activityIds, `${path}.activityIds`, context.issues);
+    checkActivityIds(
+      value.excludeActivityIds,
+      `${path}.excludeActivityIds`,
+      context.issues,
+    );
+  } else {
+    validateGlobalScopeFields(value, path, context);
+  }
   checkOptionalBoolean(value.enable, `${path}.enable`, context.issues);
   checkOptionalBoolean(value.fastQuery, `${path}.fastQuery`, context.issues);
   checkOptionalBoolean(value.matchRoot, `${path}.matchRoot`, context.issues);
@@ -390,20 +635,22 @@ function validateRule(
     RESET_MATCH_VALUES,
     context.issues,
   );
-  checkOptionalVersionCode(value.versionCode, `${path}.versionCode`, context.issues);
-  checkOptionalVersionCodes(value.versionCodes, `${path}.versionCodes`, context.issues);
-  checkOptionalVersionCodes(
-    value.excludeVersionCodes,
-    `${path}.excludeVersionCodes`,
-    context.issues,
-  );
-  checkOptionalVersionName(value.versionName, `${path}.versionName`, context.issues);
-  checkOptionalVersionNames(value.versionNames, `${path}.versionNames`, context.issues);
-  checkOptionalVersionNames(
-    value.excludeVersionNames,
-    `${path}.excludeVersionNames`,
-    context.issues,
-  );
+  if (variant === "app") {
+    checkOptionalVersionCode(value.versionCode, `${path}.versionCode`, context.issues);
+    checkOptionalVersionCodes(value.versionCodes, `${path}.versionCodes`, context.issues);
+    checkOptionalVersionCodes(
+      value.excludeVersionCodes,
+      `${path}.excludeVersionCodes`,
+      context.issues,
+    );
+    checkOptionalVersionName(value.versionName, `${path}.versionName`, context.issues);
+    checkOptionalVersionNames(value.versionNames, `${path}.versionNames`, context.issues);
+    checkOptionalVersionNames(
+      value.excludeVersionNames,
+      `${path}.excludeVersionNames`,
+      context.issues,
+    );
+  }
   checkOptionalStringList(value.snapshotUrls, `${path}.snapshotUrls`, context.issues);
   checkOptionalStringList(
     value.excludeSnapshotUrls,
@@ -465,6 +712,213 @@ function validateRule(
   if (context.strict) {
     validateActionSwipeLinkage(value, path, groupInherited, context.issues);
   }
+}
+
+/**
+ * 全局规则组校验：复用应用规则的公共控制字段校验，同时限定为官方
+ * RawGlobalGroup/RawGlobalRule 字段，避免把应用作用域字段误放进全局组。
+ */
+export function validateGlobalRuleGroup(
+  value: unknown,
+  options: GkdRuleValidationOptions = {},
+): GkdRuleValidationResult {
+  const issues: GkdRuleValidationIssue[] = [];
+  if (!isRecord(value)) {
+    return invalid("globalGroup", "必须是对象", "type", issues);
+  }
+  validateGroup(value, "globalGroup", {
+    strict: options.strict === true,
+    validateSelectors: options.validateSelectors !== false,
+    issues,
+    groupKeys: options.groupKeys,
+    ruleKeysByGroup: options.ruleKeysByGroup,
+    allowExternalReferences: options.allowExternalReferences === true,
+  }, "global");
+  return result(issues);
+}
+
+/** 单个应用规则组校验（供订阅库解析后的归一化组复用）。 */
+export function validateAppRuleGroup(
+  value: unknown,
+  options: GkdRuleValidationOptions = {},
+): GkdRuleValidationResult {
+  const issues: GkdRuleValidationIssue[] = [];
+  if (!isRecord(value)) {
+    return invalid("appGroup", "必须是对象", "type", issues);
+  }
+  validateGroup(value, "appGroup", {
+    strict: options.strict === true,
+    validateSelectors: options.validateSelectors !== false,
+    issues,
+    groupKeys: options.groupKeys,
+    ruleKeysByGroup: options.ruleKeysByGroup,
+    allowExternalReferences: options.allowExternalReferences === true,
+  }, "app");
+  return result(issues);
+}
+
+export function assertValidGlobalRuleGroup(
+  value: unknown,
+  label = "全局规则组",
+  options: GkdRuleValidationOptions = {},
+): asserts value is GlobalRuleGroup {
+  const validation = validateGlobalRuleGroup(value, options);
+  if (!validation.valid) {
+    throw new Error(`${label}不合法：${formatGkdRuleValidationIssues(validation)}`);
+  }
+}
+
+/**
+ * 订阅级校验入口。设备同步、订阅库解析与测试副本都应走这里，
+ * 避免只检查 apps 而把 globalGroups/categories 的非法值放到 GKD 才报错。
+ */
+export function validateSubscriptionDraft(
+  value: unknown,
+  options: GkdRuleValidationOptions = {},
+): GkdRuleValidationResult {
+  const issues: GkdRuleValidationIssue[] = [];
+  if (!isRecord(value)) {
+    return invalid("subscription", "必须是对象", "type", issues);
+  }
+  const strict = options.strict === true;
+  const validateSelectors = options.validateSelectors !== false;
+  checkKnownFields(value, "subscription", SUBSCRIPTION_FIELDS, strict, issues);
+  requireInteger(value.id, "subscription.id", issues);
+  if (Number.isSafeInteger(value.id) && (value.id as number) < 0) {
+    issue("subscription.id", "必须大于等于 0", "value", issues);
+  }
+  requireNonEmptyString(value.name, "subscription.name", issues);
+  requireInteger(value.version, "subscription.version", issues);
+  checkOptionalString(value.author, "subscription.author", issues);
+
+  if (!Array.isArray(value.apps)) {
+    issue("subscription.apps", "必须是数组", "type", issues);
+  } else {
+    value.apps.forEach((app, index) => {
+      const validation = validateAppRuleDraft(app, {
+        strict,
+        validateSelectors,
+      });
+      validation.issues.forEach((appIssue) => {
+        const suffix = appIssue.path === "app"
+          ? ""
+          : `.${appIssue.path.replace(/^app\./, "")}`;
+        issues.push({ ...appIssue, path: `subscription.apps[${index}]${suffix}` });
+      });
+    });
+  }
+
+  if (value.globalGroups !== undefined) {
+    if (!Array.isArray(value.globalGroups)) {
+      issue("subscription.globalGroups", "必须是数组", "type", issues);
+    } else {
+      const globalGroupKeys = new Set<number>();
+      const ruleKeysByGroup = new Map<number, Set<number>>();
+      if (Array.isArray(value.apps)) {
+        value.apps.forEach((app) => {
+          if (isRecord(app) && Array.isArray(app.groups)) {
+            app.groups.forEach((group) => {
+              if (isRecord(group) && Number.isSafeInteger(group.key)) {
+                globalGroupKeys.add(group.key as number);
+              }
+            });
+            collectRuleKeysByGroup(app.groups).forEach((keys, key) => {
+              ruleKeysByGroup.set(key, keys);
+            });
+          }
+        });
+      }
+      value.globalGroups.forEach((group) => {
+        if (isRecord(group) && Number.isSafeInteger(group.key)) {
+          globalGroupKeys.add(group.key as number);
+        }
+      });
+      collectRuleKeysByGroup(value.globalGroups).forEach((keys, key) => {
+        ruleKeysByGroup.set(key, keys);
+      });
+      value.globalGroups.forEach((group, index) => {
+        const validation = validateGlobalRuleGroup(group, {
+          strict,
+          validateSelectors,
+          groupKeys: globalGroupKeys,
+          ruleKeysByGroup,
+        });
+        validation.issues.forEach((groupIssue) => {
+          const suffix = groupIssue.path === "globalGroup"
+            ? ""
+            : `.${groupIssue.path.replace(/^globalGroup\./, "")}`;
+          issues.push({
+            ...groupIssue,
+            path: `subscription.globalGroups[${index}]${suffix}`,
+          });
+        });
+      });
+    }
+  }
+
+  if (value.categories !== undefined) {
+    if (!Array.isArray(value.categories)) {
+      issue("subscription.categories", "必须是数组", "type", issues);
+    } else {
+      value.categories.forEach((category, index) => {
+        const path = `subscription.categories[${index}]`;
+        if (!isRecord(category)) {
+          issue(path, "必须是对象", "type", issues);
+          return;
+        }
+        checkKnownFields(category, path, CATEGORY_FIELDS, strict, issues);
+        requireInteger(category.key, `${path}.key`, issues);
+        requireNonEmptyString(category.name, `${path}.name`, issues);
+        checkOptionalBoolean(category.enable, `${path}.enable`, issues);
+      });
+    }
+  }
+  return result(issues);
+}
+
+function validateGlobalScopeFields(
+  value: Record<string, unknown>,
+  path: string,
+  context: ValidationContext,
+): void {
+  for (const field of ["matchAnyApp", "matchLauncher", "matchSystemApp"] as const) {
+    checkOptionalBoolean(value[field], `${path}.${field}`, context.issues);
+  }
+  if (value.apps === undefined) return;
+  if (!Array.isArray(value.apps)) {
+    issue(`${path}.apps`, "必须是数组", "type", context.issues);
+    return;
+  }
+  value.apps.forEach((app, index) => {
+    const appPath = `${path}.apps[${index}]`;
+    if (!isRecord(app)) {
+      issue(appPath, "必须是对象", "type", context.issues);
+      return;
+    }
+    checkKnownFields(app, appPath, GLOBAL_APP_FIELDS, context.strict, context.issues);
+    requireNonEmptyString(app.id, `${appPath}.id`, context.issues);
+    checkOptionalBoolean(app.enable, `${appPath}.enable`, context.issues);
+    checkActivityIds(app.activityIds, `${appPath}.activityIds`, context.issues);
+    checkActivityIds(
+      app.excludeActivityIds,
+      `${appPath}.excludeActivityIds`,
+      context.issues,
+    );
+    checkOptionalVersionCode(app.versionCode, `${appPath}.versionCode`, context.issues);
+    checkOptionalVersionCodes(app.versionCodes, `${appPath}.versionCodes`, context.issues);
+    checkOptionalVersionCodes(
+      app.excludeVersionCodes,
+      `${appPath}.excludeVersionCodes`,
+      context.issues,
+    );
+    checkOptionalVersionName(app.versionName, `${appPath}.versionName`, context.issues);
+    checkOptionalVersionNames(app.versionNames, `${appPath}.versionNames`, context.issues);
+    checkOptionalVersionNames(
+      app.excludeVersionNames,
+      `${appPath}.excludeVersionNames`,
+      context.issues,
+    );
+  });
 }
 
 /**

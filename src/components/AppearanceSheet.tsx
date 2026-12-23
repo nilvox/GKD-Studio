@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Check, Monitor, Moon, Sun, X } from "lucide-react";
 import { ModalLayer } from "./ModalLayer";
-import { useSheetResize } from "../lib/useSheetResize";
+import { useSheetResize } from "./hooks/useSheetResize";
 import {
   THEME_PRESETS,
   setColorMode,
@@ -68,7 +68,6 @@ export function AppearanceSheet({
       >
         <div
           className="gkd-sheet-handle sheet-resize-handle"
-          aria-hidden="true"
           {...handleProps}
         />
         <div className="gkd-sheet-head">

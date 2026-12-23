@@ -1,4 +1,4 @@
-import { rulePrimarySelectorsForCheck } from "../aiUiShared";
+import { rulePrimarySelectorsForCheck } from "../rulePrimarySelectors";
 import {
   type InlineAiSession,
   type InlineRuleTestItem,

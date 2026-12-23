@@ -200,6 +200,9 @@ function validateFeedbackPayload(
   if (!isNonEmptyString(payload.clientId)) {
     throw new Error("反馈缺少唯一提交标识，无法安全重试。");
   }
+  if (payload.clientId.length > 128) {
+    throw new Error("反馈提交标识过长。");
+  }
   if (
     payload.version !== 1 ||
     (payload.category !== "tool" &&
@@ -209,6 +212,9 @@ function validateFeedbackPayload(
     typeof payload.contact !== "string"
   ) {
     throw new Error(label + "格式无效，未提交。");
+  }
+  if (payload.description.length > 4000 || payload.contact.length > 200) {
+    throw new Error(label + "描述或联系方式超过长度限制。");
   }
   if (
     !isRecord(payload.context) ||
@@ -225,6 +231,16 @@ function validateFeedbackPayload(
   ) {
     throw new Error(label + "上下文格式无效，未提交。");
   }
+  if (
+    payload.context.appVersion.length > 200 ||
+    payload.context.systemVersion.length > 500 ||
+    payload.context.page.length > 200 ||
+    payload.context.error.length > 4000 ||
+    (payload.context.gkdVersion?.length ?? 0) > 200 ||
+    (payload.context.gkdChannel?.length ?? 0) > 100
+  ) {
+    throw new Error(label + "上下文超过长度限制，未提交。");
+  }
   if (!Array.isArray(payload.attachments)) {
     throw new Error(label + "附件格式无效，未提交。");
   }
@@ -236,6 +252,7 @@ function validateFeedbackPayload(
     if (
       !isRecord(attachment) ||
       !isNonEmptyString(attachment.name) ||
+      attachment.name.length > 255 ||
       !["image/png", "text/plain", "application/json", "application/zip"].includes(
         String(attachment.mimeType),
       ) ||

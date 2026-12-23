@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ModalLayer } from "./ModalLayer";
+import { PositionEditor } from "./PositionEditor";
+import { GlobalScopeFields, type GlobalScopeValues } from "./GlobalScopeFields";
 import type { MouseEvent, ReactNode } from "react";
 import {
   AlertTriangle,
@@ -32,17 +34,27 @@ import {
 } from "../data/composeCapabilities";
 import { applyComposeDefaults, saveComposeDefaults } from "../lib/composeDefaults";
 import { readMirroredPref, writeMirroredPref } from "../lib/nativePrefs";
-import { useSheetResize } from "../lib/useSheetResize";
+import { useSheetResize } from "./hooks/useSheetResize";
 import {
   composeAppRuleDraft,
+  composeGlobalRuleGroup,
   composeStepHitCount,
   createBackStep,
   createComposeStep,
   stringifyRuleOutput,
+  stringifyGlobalRuleOutput,
   type RuleOutputDepth,
 } from "../lib/ruleComposer";
+import type { ComposeRuleScope } from "../types/ruleComposer";
 import { pickNodeAtPoint } from "../lib/nodePicker";
 import { APP_PACKAGE_NAME } from "../data/appMeta";
+import {
+  listText,
+  parseIdList,
+  parseLines,
+  parseNumberList,
+  parseUrlText,
+} from "../lib/composePanelText";
 import {
   analyzeTextTemplate,
   buildComposeMatches,
@@ -148,15 +160,6 @@ function writeComposeText(key: string, value: string): void {
   }
 }
 
-function parseUrlText(text: string): string[] {
-  return [...new Set(
-    text
-      .split(/[\s,，]+/g)
-      .map((item) => item.trim())
-      .filter(Boolean),
-  )];
-}
-
 function nodeLabelText(node: NormalizedSnapshotNode): string {
   return (
     node.attr.text ||
@@ -173,10 +176,6 @@ function nodeSearchText(node: NormalizedSnapshotNode): string {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-}
-
-function parseIdList(raw: string): string[] {
-  return [...new Set(raw.split(/[,，;；\s]+/).map((item) => item.trim()).filter(Boolean))];
 }
 
 function fieldLabel(key: string): string {
@@ -256,31 +255,6 @@ type AdvancedControlValues = {
   ignoreGlobalGroupMatch?: boolean;
 };
 
-function listText(values: string[] | undefined): string {
-  return (values ?? []).join("\n");
-}
-
-function parseLines(text: string): string[] | undefined {
-  const values = [...new Set(
-    text.split(/[\n,，]+/g).map((item) => item.trim()).filter(Boolean),
-  )];
-  return values.length > 0 ? values : undefined;
-}
-
-function parseNumberList(text: string): number[] | undefined {
-  const values = [
-    ...new Set(
-      text
-        .split(/[\n,，\s]+/g)
-        .map((item) => item.trim())
-        .filter(Boolean)
-        .map(Number)
-        .filter(Number.isFinite),
-    ),
-  ];
-  return values.length > 0 ? values : undefined;
-}
-
 function MultilineListInput({
   value,
   onChange,
@@ -353,11 +327,13 @@ function AdvancedControlFields({
   onChange,
   idPrefix,
   showGroupOnly = false,
+  scope = "app",
 }: {
   value: AdvancedControlValues;
   onChange: (patch: Partial<AdvancedControlValues>) => void;
   idPrefix: string;
   showGroupOnly?: boolean;
+  scope?: ComposeRuleScope;
 }) {
   const numberField = (
     key: "matchDelay" | "forcedTime" | "order" | "priorityTime"
@@ -412,6 +388,7 @@ function AdvancedControlFields({
           onChange={(next) => onChange({ excludeSnapshotUrls: next })}
         />
       </label>
+      {scope === "app" ? (
       <details className="copy-rule-panel-advanced-sub">
         <summary>版本限制（versionCode / versionName）</summary>
         <div className="copy-rule-panel-field-grid">
@@ -470,6 +447,7 @@ function AdvancedControlFields({
           </label>
         </div>
       </details>
+      ) : null}
       {showGroupOnly ? (
         <div className="copy-rule-panel-field-grid">
           <label className="copy-rule-panel-field">
@@ -481,6 +459,7 @@ function AdvancedControlFields({
             />
             <small>将目标规则组的所有规则加入当前组作用域；空 = 不写。独立应用草稿若引用不存在的组会阻止复制。</small>
           </label>
+          {scope === "app" ? (
           <label className="copy-rule-panel-field">
             <span>忽略全局匹配 ignoreGlobalGroupMatch</span>
             <select
@@ -495,6 +474,7 @@ function AdvancedControlFields({
               <option value="on">true（阻止匹配同名全局规则组）</option>
             </select>
           </label>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -700,9 +680,13 @@ interface StepEditorProps {
   snapshot: ParsedGkdSnapshot;
   issues: string[];
   onChange: (patch: Partial<ComposeStep>) => void;
+  scope: ComposeRuleScope;
+  onScopeValidityChange?: (valid: boolean) => void;
 }
 
-function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps) {
+function StepEditor({
+  step, index, snapshot, issues, onChange, scope, onScopeValidityChange,
+}: StepEditorProps) {
   const [guardQuery, setGuardQuery] = useState("");
   const [excludeQuery, setExcludeQuery] = useState("");
   const nodeSearchEntries = useMemo(
@@ -761,14 +745,18 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
 
   function changeAction(nextAction: GkdActionName) {
     if (nextAction === "swipe") {
-      onChange({
-        action: nextAction,
-        swipeArg: step.swipeArg ?? { direction: "up", distancePercent: 60, duration: 300 },
-        swipeArgOverride: null,
-      });
+      if (step.swipeArg || step.swipeArgOverride) {
+        onChange({ action: nextAction });
+      } else {
+        onChange({
+          action: nextAction,
+          swipeArg: { direction: "up", distancePercent: 60, duration: 300 },
+        });
+      }
       return;
     }
-    onChange({ action: nextAction, swipeArg: null, swipeArgOverride: null });
+    // 保留滑动草稿，切回 swipe 时可继续使用；非滑动装配时会忽略它。
+    onChange({ action: nextAction });
   }
 
   const fastQueryValue =
@@ -903,9 +891,12 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
       </label>
 
       {actionCapability?.supportsPosition ? (
-        <p className="copy-rule-panel-note">
-          点击坐标 position：可留空，默认使用节点中心（width/2, height/2）。
-        </p>
+        <PositionEditor
+          snapshot={snapshot}
+          node={pickedNode}
+          value={step.position}
+          onChange={(position) => onChange({ position })}
+        />
       ) : null}
 
       {textTemplate?.hasVariable ? (
@@ -1200,27 +1191,31 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
               actionMaximum / matchTime 达到上限后，只有 resetMatch 条件满足才会唤醒规则。
             </small>
           </label>
-          <label
-            className="copy-rule-panel-field copy-rule-panel-field-wide"
-            title={fieldDescription("activityIds")}
-          >
-            <span>
-              {fieldLabel("activityIds")} activityIds
-            </span>
-            <ActivityIdsField
-              value={step.activityIds}
-              onChange={(ids) => onChange({ activityIds: ids })}
-            />
-            <small>逗号或换行分隔；以 . 开头等价 appId + '.'；留空 = 所有界面</small>
-          </label>
-          <label className="copy-rule-panel-field copy-rule-panel-field-wide">
-            <span>排除界面 excludeActivityIds</span>
-            <ActivityIdsField
-              value={step.excludeActivityIds}
-              onChange={(ids) => onChange({ excludeActivityIds: ids })}
-            />
-            <small>命中任一前缀时排除本规则；优先级高于 activityIds，留空 = 不排除</small>
-          </label>
+          {scope === "app" ? (
+            <>
+              <label
+                className="copy-rule-panel-field copy-rule-panel-field-wide"
+                title={fieldDescription("activityIds")}
+              >
+                <span>
+                  {fieldLabel("activityIds")} activityIds
+                </span>
+                <ActivityIdsField
+                  value={step.activityIds}
+                  onChange={(ids) => onChange({ activityIds: ids })}
+                />
+                <small>逗号或换行分隔；以 . 开头等价 appId + '.'；留空 = 所有界面</small>
+              </label>
+              <label className="copy-rule-panel-field copy-rule-panel-field-wide">
+                <span>排除界面 excludeActivityIds</span>
+                <ActivityIdsField
+                  value={step.excludeActivityIds}
+                  onChange={(ids) => onChange({ excludeActivityIds: ids })}
+                />
+                <small>命中任一前缀时排除本规则；优先级高于 activityIds，留空 = 不排除</small>
+              </label>
+            </>
+          ) : null}
           <label className="copy-rule-panel-field" title={fieldDescription("fastQuery")}>
             <span>
               {fieldLabel("fastQuery")} fastQuery
@@ -1253,6 +1248,22 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
           </label>
         </div>
 
+        {scope === "global" ? (
+          <div className="copy-rule-panel-global-rule-scope">
+            <div className="copy-rule-panel-field-title">全局规则级作用域（留空继承全局组）</div>
+            <GlobalScopeFields
+              idPrefix={`step-${step.id}`}
+              value={{
+                matchAnyApp: step.matchAnyApp ?? undefined,
+                matchLauncher: step.matchLauncher ?? undefined,
+                matchSystemApp: step.matchSystemApp ?? undefined,
+                apps: step.apps ?? undefined,
+              }}
+              onChange={(patch) => onChange(patch)}
+              onValidityChange={onScopeValidityChange}
+            />
+          </div>
+        ) : null}
         <details className="copy-rule-panel-advanced">
           <summary>高级控制字段（优先级 / 版本 / 排除快照，折叠）</summary>
           <p>这些字段直接写入当前步骤规则；留空不会生成对应 JSON 键。</p>
@@ -1260,6 +1271,7 @@ function StepEditor({ step, index, snapshot, issues, onChange }: StepEditorProps
             value={step}
             onChange={onChange}
             idPrefix={`step-${step.id}`}
+            scope={scope}
           />
         </details>
       </fieldset>
@@ -1303,6 +1315,10 @@ export function CopyRulePanel({
   const [groupDesc, setGroupDesc] = useState("");
   const [groupDescEdited, setGroupDescEdited] = useState(false);
   const [groupAdvanced, setGroupAdvanced] = useState<AdvancedControlValues>({});
+  const [ruleScope, setRuleScope] = useState<ComposeRuleScope>("app");
+  const [globalScope, setGlobalScope] = useState<GlobalScopeValues>({});
+  const [globalDisableIfAppGroupMatch, setGlobalDisableIfAppGroupMatch] = useState("");
+  const [scopeValidity, setScopeValidity] = useState<Record<string, boolean>>({});
   const [snapshotUrlsText, setSnapshotUrlsText] = useState(() =>
     readComposeText(COMPOSE_SNAPSHOT_URLS_KEY),
   );
@@ -1367,24 +1383,40 @@ export function CopyRulePanel({
 
   const result = useMemo(
     () =>
-      composeAppRuleDraft({
+      (ruleScope === "global" ? composeGlobalRuleGroup : composeAppRuleDraft)({
         snapshot,
         steps,
+        scope: ruleScope,
         group: {
           name: effectiveGroupName,
           desc: groupDesc,
           ...groupAdvanced,
+          ...(ruleScope === "global"
+            ? {
+                ...globalScope,
+                ...(globalDisableIfAppGroupMatch.trim()
+                  ? { disableIfAppGroupMatch: globalDisableIfAppGroupMatch.trim() }
+                  : {}),
+              }
+            : {}),
           snapshotUrls: parseUrlText(snapshotUrlsText),
           exampleUrls: parseUrlText(exampleUrlsText),
         },
       }),
-    [snapshot, steps, effectiveGroupName, groupDesc, groupAdvanced, snapshotUrlsText, exampleUrlsText],
+    [
+      snapshot, steps, effectiveGroupName, groupDesc, groupAdvanced,
+      snapshotUrlsText, exampleUrlsText, ruleScope, globalScope, globalDisableIfAppGroupMatch,
+    ],
   );
   const outputText = useMemo(
-    () => result.json5 && result.draft
-      ? stringifyRuleOutput(result.draft, outputDepth)
-      : "",
-    [result.draft, result.json5, outputDepth],
+    () => {
+      if (!result.json5) return "";
+      if (ruleScope === "global" && result.globalGroup) {
+        return stringifyGlobalRuleOutput(result.globalGroup, outputDepth);
+      }
+      return result.draft ? stringifyRuleOutput(result.draft, outputDepth) : "";
+    },
+    [result.draft, result.globalGroup, result.json5, outputDepth, ruleScope],
   );
 
   const stepResultById = useMemo(
@@ -1440,15 +1472,23 @@ export function CopyRulePanel({
     (stepResult) =>
       Boolean(stepResult.validation?.status) && stepResult.validation?.status !== "satisfied",
   );
+  const hasDraft = ruleScope === "global"
+    ? Boolean(result.globalGroup)
+    : Boolean(result.draft);
+  const globalScopeValid = ruleScope !== "global" ||
+    Object.values(scopeValidity).every(Boolean);
   const copyDisabled =
-    !result.draft ||
+    !hasDraft ||
     !outputText.trim() ||
+    !globalScopeValid ||
     steps.length === 0 ||
     hasEmptyRule ||
     hasUnsatisfied ||
     copyState === "copying";
-  const copyBlockReason = !result.draft
+  const copyBlockReason = !hasDraft
     ? "没有可用步骤，无法生成规则"
+    : !globalScopeValid
+      ? "全局 apps 文本有错误，请先修正或恢复"
     : !outputText.trim()
       ? "规则未通过字段校验，暂时不能复制"
       : hasEmptyRule
@@ -1456,7 +1496,7 @@ export function CopyRulePanel({
         : hasUnsatisfied
           ? "有步骤在当前快照未满足验证，请先修正"
           : "";
-  const draftForTest = result.json5 ? result.draft : null;
+  const draftForTest = ruleScope === "app" && result.json5 ? result.draft : null;
 
   useEffect(() => {
     setCopyState("idle");
@@ -1701,6 +1741,12 @@ export function CopyRulePanel({
             snapshot={snapshot}
             issues={stepResult?.issues ?? []}
             onChange={(patch) => patchStep(step.id, patch)}
+            scope={ruleScope}
+            onScopeValidityChange={(valid) =>
+              setScopeValidity((current) =>
+                current[step.id] === valid ? current : { ...current, [step.id]: valid },
+              )
+            }
           />
         ) : null}
       </li>
@@ -1733,7 +1779,6 @@ export function CopyRulePanel({
       >
         <div
           className="copy-rule-panel-handle"
-          aria-hidden="true"
           {...handleProps}
         />
         <header
@@ -1764,13 +1809,15 @@ export function CopyRulePanel({
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <div className="copy-rule-panel-head-main">
-            <h2 id="copy-rule-panel-title">组装并复制规则</h2>
+            <h2 id="copy-rule-panel-title">
+              {ruleScope === "global" ? "组装并复制全局规则" : "组装并复制规则"}
+            </h2>
             <div className="copy-rule-panel-head-meta">
               <span className="copy-rule-panel-app">
                 {snapshot.appInfo?.name ?? snapshot.appId}
               </span>
               <span className="copy-rule-panel-group">
-                规则组：{effectiveGroupName}（组 key 0）
+                {ruleScope === "global" ? "全局规则组" : "规则组"}：{effectiveGroupName}（组 key 0）
               </span>
             </div>
             {baseNote ? <p className="copy-rule-panel-base-note">{baseNote}</p> : null}
@@ -1822,6 +1869,72 @@ export function CopyRulePanel({
 
 
         <div className="copy-rule-panel-body" ref={bodyScrollRef}>
+        <section className="copy-rule-panel-section copy-rule-panel-scope" aria-label="规则类型">
+          <div className="copy-rule-panel-section-head">
+            <h3>规则类型</h3>
+            <span className="copy-rule-panel-hint">
+              {ruleScope === "global"
+                ? "全局规则组：输出不带应用包名"
+                : "应用规则：输出当前快照应用包名"}
+            </span>
+          </div>
+          <div className="copy-rule-panel-tabs" role="tablist" aria-label="选择规则类型">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={ruleScope === "app"}
+              className={"copy-rule-panel-tab" + (ruleScope === "app" ? " active" : "")}
+              onClick={() => {
+                setRuleScope("app");
+                setOutputDepth("app");
+              }}
+            >
+              应用规则
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={ruleScope === "global"}
+              className={"copy-rule-panel-tab" + (ruleScope === "global" ? " active" : "")}
+              onClick={() => {
+                setRuleScope("global");
+                setOutputDepth("app");
+              }}
+            >
+              全局规则
+            </button>
+          </div>
+          {ruleScope === "global" ? (
+            <>
+              <p className="copy-rule-panel-hint">
+                全局规则不含 activityIds / 版本过滤；选择器仍用当前快照静态验靶。
+              </p>
+              <div className="copy-rule-panel-field-title">全局组默认作用域</div>
+              <GlobalScopeFields
+                value={globalScope}
+                onChange={(patch) =>
+                  setGlobalScope((current) => ({ ...current, ...patch }))
+                }
+                idPrefix="global-group"
+                onValidityChange={(valid) =>
+                  setScopeValidity((current) =>
+                    current.__group === valid ? current : { ...current, __group: valid },
+                  )
+                }
+              />
+              <label className="copy-rule-panel-field">
+                <span><code>disableIfAppGroupMatch</code>（可选）</span>
+                <input
+                  type="text"
+                  value={globalDisableIfAppGroupMatch}
+                  placeholder="例如：应用内规则"
+                  onChange={(event) => setGlobalDisableIfAppGroupMatch(event.target.value)}
+                />
+                <small>应用里存在以此开头且未忽略全局匹配的规则组时，本全局组不匹配该应用。</small>
+              </label>
+            </>
+          ) : null}
+        </section>
         <section className="copy-rule-panel-section copy-rule-panel-meta" aria-label="规则组信息">
           <div className="copy-rule-panel-section-head">
             <h3>规则组信息</h3>
@@ -1912,6 +2025,7 @@ export function CopyRulePanel({
               }
               idPrefix="group"
               showGroupOnly
+              scope={ruleScope}
             />
           </details>
         </section>
@@ -2112,8 +2226,10 @@ export function CopyRulePanel({
                     value={outputDepth}
                     onChange={(event) => setOutputDepth(event.target.value as RuleOutputDepth)}
                   >
-                    <option value="app">应用规则（含包名）</option>
-                    <option value="group">规则组</option>
+                    <option value="app">
+                      {ruleScope === "global" ? "完整全局规则组" : "应用规则（含包名）"}
+                    </option>
+                    {ruleScope === "app" ? <option value="group">规则组</option> : null}
                     <option value="rule">单条规则（首条）</option>
                   </select>
                 </label>

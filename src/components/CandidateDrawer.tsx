@@ -11,7 +11,7 @@ import { RULE_ACTION_NAMES } from "../data/ruleSettings";
 import { formatSwipeSummary } from "../lib/swipeGuardrails";
 import type { SelectorCandidate } from "../types/ruleDraft";
 import "../styles/workspace-google.css";
-import { useSheetResize } from "../lib/useSheetResize";
+import { useSheetResize } from "./hooks/useSheetResize";
 
 export interface CandidateDrawerProps {
   open: boolean;
@@ -146,7 +146,6 @@ export function CandidateDrawer({
       >
         <div
           className="gkd-sheet-handle sheet-resize-handle"
-          aria-hidden="true"
           {...handleProps}
         />
         <div

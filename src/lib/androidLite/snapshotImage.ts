@@ -28,6 +28,17 @@ export async function renderScaledSnapshotDataUrl(
 
   return new Promise((resolve) => {
     const image = new Image();
+    let settled = false;
+    let timer: number | null = null;
+    const finish = (value: string | undefined) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) window.clearTimeout(timer);
+      image.onload = null;
+      image.onerror = null;
+      resolve(value);
+    };
+    timer = window.setTimeout(() => finish(undefined), 15_000);
     const src = snapshot.screenshotUrl;
     if (src && !src.startsWith("blob:") && !src.startsWith("data:")) {
       image.crossOrigin = "anonymous";
@@ -46,7 +57,7 @@ export async function renderScaledSnapshotDataUrl(
         canvas.height = height;
         const context = canvas.getContext("2d");
         if (!context) {
-          resolve(undefined);
+          finish(undefined);
           return;
         }
         context.drawImage(image, 0, 0, width, height);
@@ -73,12 +84,12 @@ export async function renderScaledSnapshotDataUrl(
           context.lineWidth = Math.max(2, Math.round(3 * ratio));
           context.strokeRect(rx, ry, rw, rh);
         }
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        finish(canvas.toDataURL("image/jpeg", quality));
       } catch {
-        resolve(undefined);
+        finish(undefined);
       }
     };
-    image.onerror = () => resolve(undefined);
+    image.onerror = () => finish(undefined);
     image.src = src;
   });
 }

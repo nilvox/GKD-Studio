@@ -21,26 +21,37 @@ export function SnapshotImportDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const generationRef = useRef(0);
 
   useEffect(() => {
     const previousBack = window.__GkdAndroidBack;
-    window.__GkdAndroidBack = onClose;
+    window.__GkdAndroidBack = () => {
+      if (!busy) onClose();
+    };
     return () => {
       window.__GkdAndroidBack = previousBack;
     };
-  }, [onClose]);
+  }, [busy, onClose]);
+
+  useEffect(() => () => {
+    generationRef.current += 1;
+  }, []);
 
   async function finish(importTask: Promise<ParsedGkdSnapshot[]>) {
+    const generation = ++generationRef.current;
     setBusy(true);
     setError("");
     try {
       const snapshots = await importTask;
+      if (generation !== generationRef.current) return;
       if (snapshots.length === 0) throw new Error("没有导入到快照");
       onImported(snapshots);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (generation === generationRef.current) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
-      setBusy(false);
+      if (generation === generationRef.current) setBusy(false);
     }
   }
 
@@ -50,7 +61,7 @@ export function SnapshotImportDialog({
       className="snapshot-import-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!busy && event.target === event.currentTarget) onClose();
       }}
     >
       <section

@@ -575,6 +575,7 @@ export function AndroidLiteApp() {
   } | null>(null);
   const feedbackSnapshotRequestRef = useRef(0);
   const feedbackSnapshotUrlRef = useRef<string | null>(null);
+  const snapshotLoadSeqRef = useRef(0);
   const [flowPreparing, setFlowPreparing] = useState(false);
   const pushedWorkspaceHistoryRef = useRef(false);
   const aiMessageTimerRef = useRef<number | null>(null);
@@ -1096,8 +1097,7 @@ export function AndroidLiteApp() {
     nodeTreeOpen,
     snapshotImportOpen,
     localDeleteTarget,
-    redactSnapshot,
-    deleteConfirmOpen,
+    guideOpen,
   ]);
 
   useEffect(() => {
@@ -1318,6 +1318,7 @@ export function AndroidLiteApp() {
   ): Promise<void> {
     if (!targetClient || !id) return;
 
+    const requestSeq = ++snapshotLoadSeqRef.current;
     const numericId = Number(id);
     if (shouldShowSnapshotOpeningState("flow-canvas")) {
       setOpeningId(numericId);
@@ -1325,6 +1326,10 @@ export function AndroidLiteApp() {
     setMessage(null);
     try {
       const nextSnapshot = await targetClient.loadSnapshot(numericId);
+      if (requestSeq !== snapshotLoadSeqRef.current) {
+        URL.revokeObjectURL(nextSnapshot.screenshotUrl);
+        return;
+      }
       openSnapshot(nextSnapshot);
       setSelectedSnapshotId(String(numericId));
       setMessage(null);
@@ -1335,11 +1340,12 @@ export function AndroidLiteApp() {
         nodeCount: nextSnapshot.nodes.length,
       });
     } catch (cause) {
+      if (requestSeq !== snapshotLoadSeqRef.current) return;
       const msg = cause instanceof Error ? cause.message : "加载快照失败";
       debugLog("error", "load:fail", msg, { id });
       setMessage(msg);
     } finally {
-      setOpeningId(null);
+      if (requestSeq === snapshotLoadSeqRef.current) setOpeningId(null);
     }
   }
 
@@ -1366,10 +1372,18 @@ export function AndroidLiteApp() {
   }
 
   function handleImportedSnapshots(snapshots: ParsedGkdSnapshot[]): void {
-    setLocalSnapshots((current) => [
-      ...snapshots,
-      ...current.filter((item) => !snapshots.some((next) => next.id === item.id)),
-    ]);
+    setLocalSnapshots((current) => {
+      const importedIds = new Set(snapshots.map((next) => next.id));
+      current.forEach((item) => {
+        if (importedIds.has(item.id) && item.screenshotUrl) {
+          URL.revokeObjectURL(item.screenshotUrl);
+        }
+      });
+      return [
+        ...snapshots,
+        ...current.filter((item) => !importedIds.has(item.id)),
+      ];
+    });
     setSnapshotImportOpen(false);
     openSnapshot(snapshots[0]);
     showMainTransient(`已导入 ${snapshots.length} 条快照`);
@@ -3088,6 +3102,12 @@ export function AndroidLiteApp() {
         });
         finalCandidates = loopResult.rankedCandidates;
         autoRepaired = loopResult.autoRepairTriggered && loopResult.autoRepairSucceeded;
+        if (loopResult.autoRepairError) {
+          appendAiDebugLog(
+            `generate:auto-repair:error ${loopResult.autoRepairError}`,
+          );
+          setAiErrorMessage(`自动返修未完成：${loopResult.autoRepairError}`);
+        }
         if (loopResult.repairedCount > 0) {
           appendAiDebugLog(`generate:auto-repaired count=${loopResult.repairedCount}`);
         }
@@ -3874,6 +3894,12 @@ export function AndroidLiteApp() {
         });
         finalCandidates = loopResult.rankedCandidates;
         autoRepaired = loopResult.autoRepairTriggered && loopResult.autoRepairSucceeded;
+        if (loopResult.autoRepairError) {
+          appendAiDebugLog(
+            `feedback:auto-repair:error ${loopResult.autoRepairError}`,
+          );
+          setAiErrorMessage(`自动返修未完成：${loopResult.autoRepairError}`);
+        }
         if (loopResult.repairedCount > 0) {
           appendAiDebugLog(`feedback:auto-repaired count=${loopResult.repairedCount}`);
         }
@@ -4400,8 +4426,15 @@ export function AndroidLiteApp() {
 
     const targetClient = clientRef.current;
     if (!targetClient) {
+      releaseFeedbackSnapshotUrl();
       setUserFeedback((current) => current
-        ? { ...current, snapshotLoading: false, snapshotError: "设备未连接，无法读取快照。" }
+        ? {
+            ...current,
+            snapshot: null,
+            snapshotId: id,
+            snapshotLoading: false,
+            snapshotError: "设备未连接，无法读取快照。",
+          }
         : current);
       return;
     }

@@ -105,6 +105,30 @@ export function validateAnnouncement(obj: unknown): obj is Announcement {
   if (typeof item.title !== "string") return false;
   if (typeof item.content !== "string") return false;
   if (item.type !== "notice" && item.type !== "update") return false;
+  if (item.forced !== undefined && typeof item.forced !== "boolean") return false;
+  for (const key of [
+    "updatedAt",
+    "versionName",
+    "apkUrl",
+    "sha256",
+    "actionUrl",
+    "actionText",
+  ] as const) {
+    if (item[key] !== undefined && typeof item[key] !== "string") return false;
+  }
+  if (
+    item.versionCode !== undefined &&
+    (typeof item.versionCode !== "number" || !Number.isFinite(item.versionCode))
+  ) {
+    return false;
+  }
+  if (
+    item.mirrors !== undefined &&
+    (!Array.isArray(item.mirrors) ||
+      item.mirrors.some((mirror) => typeof mirror !== "string"))
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -193,8 +217,13 @@ export async function fetchAnnouncement(
     overallController.abort();
   }, timeoutMs);
 
+  const onExternalAbort = () => overallController.abort();
   if (options.signal) {
-    options.signal.addEventListener("abort", () => overallController.abort());
+    if (options.signal.aborted) {
+      overallController.abort();
+    } else {
+      options.signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
   }
 
   try {
@@ -232,6 +261,7 @@ export async function fetchAnnouncement(
     // 整个过程静默保护
   } finally {
     clearTimeout(overallTimer);
+    options.signal?.removeEventListener("abort", onExternalAbort);
   }
 
   // 线上全部拉取失败或超时时，降级使用离线缓存

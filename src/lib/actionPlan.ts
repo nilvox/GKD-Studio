@@ -15,7 +15,7 @@ import type {
   SelectorValidation,
 } from "../types/ruleDraft";
 import { isDynamicActivityId, isDynamicCountdownText } from "./countdownText";
-import { parseActivityIdsSetting } from "./customScenario";
+import { parseActivityIdsSetting } from "./activityIds";
 import { findSafeClickableAncestor } from "./visualTarget";
 import { serializePlan } from "./selectorSerialize";
 import { evaluateSwipeGuardrails, resolveSwipeDraftToArg } from "./swipeGuardrails";

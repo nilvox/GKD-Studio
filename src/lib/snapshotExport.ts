@@ -11,6 +11,7 @@ import type {
   SnapshotNodeAttr,
 } from "../types/gkdSnapshot";
 import { sanitizeSnapshotFileName } from "./snapshotNames";
+import { readBlobAsArrayBuffer } from "./blobBytes";
 
 export interface SnapshotExportFiles {
   markdownName: string;
@@ -154,7 +155,7 @@ export async function saveExportedFile(fileName: string, blob: Blob): Promise<vo
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer();
+  const buffer = await readBlobAsArrayBuffer(blob);
   let binary = "";
   const bytes = new Uint8Array(buffer);
   const chunkSize = 0x8000;

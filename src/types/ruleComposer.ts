@@ -7,6 +7,8 @@ import type {
   AppRuleDraft,
   GkdIntegerMatcher,
   GkdStringMatcher,
+  GlobalRuleAppScope,
+  GlobalRuleGroup,
   RuleDraft,
   RulePosition,
   RuleSwipeArg,
@@ -16,6 +18,9 @@ import type { GkdActionName, SelectorTextForm } from "./composeCapabilities";
 
 /** 选择器上下文范围：仅目标节点 / 与一个上下文节点构成关系 / 两个选择器组成的 conditions 链。 */
 export type ComposeContextMode = "target" | "relation" | "chain";
+
+/** 组装目标：应用规则组或全局规则组。 */
+export type ComposeRuleScope = "app" | "global";
 
 /** 上下文节点与目标节点的关系（决定选择器里用 + - > < << 中的哪一种）。 */
 export type ComposeRelation = "parent" | "child" | "previous" | "next";
@@ -91,6 +96,11 @@ export interface ComposeStep {
   textPrefixOverride?: string | null;
   /** 前后缀组合的自定义后缀。 */
   textSuffixOverride?: string | null;
+  /** 全局规则级作用域；应用规则忽略。 */
+  matchAnyApp?: boolean | null;
+  matchLauncher?: boolean | null;
+  matchSystemApp?: boolean | null;
+  apps?: GlobalRuleAppScope[] | null;
 }
 
 export interface ComposeGroupOptions {
@@ -121,12 +131,20 @@ export interface ComposeGroupOptions {
   excludeSnapshotUrls?: string[];
   /** 规则运行示例链接（截图/GIF），写入每条规则的 exampleUrls。 */
   exampleUrls?: string[];
+  /** 全局规则组作用域字段；应用规则忽略。 */
+  matchAnyApp?: boolean;
+  matchLauncher?: boolean;
+  matchSystemApp?: boolean;
+  apps?: GlobalRuleAppScope[];
+  disableIfAppGroupMatch?: string;
 }
 
 export interface ComposeInput {
   snapshot: ParsedGkdSnapshot;
   steps: ComposeStep[];
   group: ComposeGroupOptions;
+  /** 省略时为 app，保持原有调用兼容。 */
+  scope?: ComposeRuleScope;
 }
 
 export interface ComposeStepResult {
@@ -140,6 +158,8 @@ export interface ComposeStepResult {
 
 export interface ComposeResult {
   draft: AppRuleDraft | null;
+  /** scope="global" 时的全局规则组草稿。 */
+  globalGroup?: GlobalRuleGroup | null;
   steps: ComposeStepResult[];
   issues: string[];
   json5: string;

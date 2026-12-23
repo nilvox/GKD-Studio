@@ -254,6 +254,19 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
     expect(app.groups[0].versionCodes).toEqual([1, 2, 3]);
   });
 
+  it("全局应用作用域字段标记 partial，避免误判 satisfied", () => {
+    const app = appWithRule({ matches: [`[text="A"]`] });
+    (app.groups[0] as unknown as Record<string, unknown>).matchAnyApp = false;
+    (app.groups[0] as unknown as Record<string, unknown>).apps = [
+      { id: "com.other" },
+    ];
+
+    const [value] = validateAppRuleAgainstSnapshot(buildFixture(), app);
+
+    expect(value).toMatchObject({ status: "partial", hitCount: 0 });
+    expect(value.diagnostics?.[0]).toContain("全局应用作用域");
+  });
+
   it("规则级排除版本名保留原文并标记 partial", () => {
     const app = appWithRule({
       matches: [`[text="A"]`],
@@ -681,7 +694,7 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
     });
   });
 
-  it("activityMatches 严格精确匹配并拒绝空字符串与截断前缀", () => {
+  it("activityMatches 按官方前缀匹配并拒绝空字符串与错误前缀", () => {
     const snap = buildFixture();
 
     const [exactShort] = validateAppRuleAgainstSnapshot(
@@ -694,11 +707,7 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
       snap,
       appWithRule({ matches: [`[text="A"]`], activityIds: "com.demo.Main" }),
     );
-    expect(prefixOnly).toMatchObject({
-      status: "unsatisfied",
-      hitCount: 0,
-      failureReason: "activity_mismatch",
-    });
+    expect(prefixOnly).toMatchObject({ status: "satisfied", hitCount: 1 });
 
     const [emptyString] = validateAppRuleAgainstSnapshot(
       snap,

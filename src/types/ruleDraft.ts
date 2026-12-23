@@ -191,6 +191,11 @@ export type SelectorPlan =
       kind: "ancestorDescendant";
       ancestor: SimpleSelector;
       descendant: SimpleSelector;
+    }
+  | {
+      /** 由完整选择器可视化编辑器产生的官方源码，保持原始选择器语义。 */
+      kind: "expression";
+      sources: string[];
     };
 
 export interface RuleDraft extends RuleControlFields, RuleScopeFields {

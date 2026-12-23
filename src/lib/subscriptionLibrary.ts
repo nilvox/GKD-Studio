@@ -5,6 +5,11 @@ import type {
   SubscriptionGroup, SubscriptionRule,
 } from "../types/subscriptionLibrary";
 import { enhancedFetch } from "./networkExtension";
+import {
+  formatGkdRuleValidationIssues,
+  validateAppRuleGroup,
+  validateGlobalRuleGroup,
+} from "./gkdRuleValidation";
 
 export const LIBRARY_SOURCES_KEY = "gkd-rule-studio-library-sources";
 export const LIBRARY_IMPORTS_KEY = "gkd-rule-studio-library-imports";
@@ -42,20 +47,57 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
     if (app.name !== undefined && typeof app.name !== "string") throw new Error(`应用 ${app.id} 的 name 必须是文字`);
     if (ids.has(app.id)) throw new Error(`订阅中存在重复应用包名：${app.id}`);
     ids.add(app.id);
+    const groupKeys = new Set<number>();
+    for (const rawGroup of app.groups as unknown[]) {
+      const inspected = inspectLibraryGroup(rawGroup, { allowExternalReferences: true });
+      if (!inspected.group) {
+        throw new Error(`应用 ${app.id} 的规则组 ${inspected.name} 结构不支持：${inspected.error}`);
+      }
+      const validation = validateAppRuleGroup(inspected.group, {
+        strict: false,
+        validateSelectors: false,
+        allowExternalReferences: true,
+      });
+      if (!validation.valid) {
+        throw new Error(
+          `应用 ${app.id} 的规则组 ${inspected.name} 校验失败：${formatGkdRuleValidationIssues(validation)}`,
+        );
+      }
+      if (groupKeys.has(inspected.group.key)) {
+        throw new Error(`应用 ${app.id} 中存在重复规则组 key：${inspected.group.key}`);
+      }
+      groupKeys.add(inspected.group.key);
+    }
   }
   if (value.globalGroups !== undefined && !Array.isArray(value.globalGroups)) {
     throw new Error("订阅的 globalGroups 必须是数组");
   }
   const globalGroups = value.globalGroups ?? [];
+  const globalGroupKeys = new Set<number>();
   for (const raw of globalGroups) {
     const inspected = inspectLibraryGlobalGroup(raw, { allowExternalReferences: true });
     if (!inspected.globalGroup) {
       throw new Error(`全局规则组 ${inspected.name} 结构不支持：${inspected.error}`);
     }
+    const validation = validateGlobalRuleGroup(inspected.globalGroup, {
+      strict: false,
+      validateSelectors: false,
+      allowExternalReferences: true,
+    });
+    if (!validation.valid) {
+      throw new Error(
+        `全局规则组 ${inspected.name} 校验失败：${formatGkdRuleValidationIssues(validation)}`,
+      );
+    }
+    if (globalGroupKeys.has(inspected.globalGroup.key)) {
+      throw new Error(`订阅中存在重复全局规则组 key：${inspected.globalGroup.key}`);
+    }
+    globalGroupKeys.add(inspected.globalGroup.key);
   }
   if (value.categories !== undefined && !Array.isArray(value.categories)) {
     throw new Error("订阅的 categories 必须是数组");
   }
+  const categoryKeys = new Set<number>();
   for (const raw of (value.categories ?? []) as unknown[]) {
     if (!isRecord(raw) || !isInteger(raw.key) || typeof raw.name !== "string" || !raw.name.trim()) {
       throw new Error("规则分类需要有效的 key 和 name");
@@ -63,6 +105,10 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
     if (raw.enable !== undefined && raw.enable !== null && typeof raw.enable !== "boolean") {
       throw new Error("规则分类 enable 必须是布尔值或 null");
     }
+    if (categoryKeys.has(raw.key as number)) {
+      throw new Error(`订阅中存在重复规则分类 key：${String(raw.key)}`);
+    }
+    categoryKeys.add(raw.key as number);
   }
   assertFiniteJson(value);
   const result: Record<string, unknown> = { ...value, apps };
@@ -166,9 +212,11 @@ function inspectLibraryRules(
   }
   if (raw.scopeKeys !== undefined) {
     const scopeKeys = integerArray(raw.scopeKeys);
-    if (!allowExternalReferences) {
-      const externalKeys = scopeKeys.filter((key) => key !== raw.key);
-      if (externalKeys.length) throw new Error(`依赖其他规则组（key：${externalKeys.join("、")}），第一版仅支持独立规则组`);
+    if (scopeKeys.includes(raw.key)) {
+      throw new Error(`规则组 scopeKeys 不能引用自身 key：${raw.key}`);
+    }
+    if (!allowExternalReferences && scopeKeys.length > 0) {
+      throw new Error(`依赖其他规则组（key：${scopeKeys.join("、")}），第一版仅支持独立规则组`);
     }
   }
   if (global && raw.disableIfAppGroupMatch !== undefined && typeof raw.disableIfAppGroupMatch !== "string") {
@@ -209,13 +257,25 @@ function inspectLibraryRules(
   return rules;
 }
 
-export function inspectLibraryGroup(raw: unknown): { group?: SubscriptionGroup; error?: string; name: string } {
+export function inspectLibraryGroup(
+  raw: unknown,
+  options: { allowExternalReferences?: boolean } = {},
+): { group?: SubscriptionGroup; error?: string; name: string } {
   const name = isRecord(raw) && typeof raw.name === "string" ? raw.name : "无法识别的规则组";
   try {
     if (!isRecord(raw)) throw new Error("规则组必须是对象");
-    const rules = inspectLibraryRules(raw, false);
+    const rules = inspectLibraryRules(raw, false, options.allowExternalReferences === true);
     const checked = raw as Record<string, unknown> & { key: number; name: string };
-    return { name, group: { ...checked, key: checked.key, name: checked.name, rules } };
+    const group = { ...checked, key: checked.key, name: checked.name, rules };
+    const validation = validateAppRuleGroup(group, {
+      strict: false,
+      validateSelectors: false,
+      allowExternalReferences: options.allowExternalReferences === true,
+    });
+    if (!validation.valid) {
+      throw new Error(formatGkdRuleValidationIssues(validation));
+    }
+    return { name, group: group as SubscriptionGroup };
   } catch (cause) { return { name, error: cause instanceof Error ? cause.message : "规则组结构不支持" }; }
 }
 
@@ -228,15 +288,21 @@ export function inspectLibraryGlobalGroup(
     if (!isRecord(raw)) throw new Error("全局规则组必须是对象");
     const rules = inspectLibraryRules(raw, true, options.allowExternalReferences === true);
     const checked = raw as Record<string, unknown> & { key: number; name: string };
-    return {
-      name,
-      globalGroup: {
-        ...checked,
-        key: checked.key,
-        name: checked.name,
-        rules,
-      } as SubscriptionGlobalGroup,
-    };
+    const globalGroup = {
+      ...checked,
+      key: checked.key,
+      name: checked.name,
+      rules,
+    } as SubscriptionGlobalGroup;
+    const validation = validateGlobalRuleGroup(globalGroup, {
+      strict: false,
+      validateSelectors: false,
+      allowExternalReferences: options.allowExternalReferences === true,
+    });
+    if (!validation.valid) {
+      throw new Error(formatGkdRuleValidationIssues(validation));
+    }
+    return { name, globalGroup };
   } catch (cause) {
     return { name, error: cause instanceof Error ? cause.message : "全局规则组结构不支持" };
   }

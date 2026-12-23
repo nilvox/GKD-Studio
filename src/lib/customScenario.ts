@@ -11,6 +11,8 @@ import { readMirroredPref, writeMirroredPref } from "./nativePrefs";
 import { detectSwipeAnchor } from "./swipeExpression";
 import { resolveSwipeDraftToArg } from "./swipeGuardrails";
 
+export { parseActivityIdsSetting } from "./activityIds";
+
 export interface CustomScenario {
   id: string;
   name: string;
@@ -51,15 +53,6 @@ const VALID_ACTIONS = new Set([
 
 export const CUSTOM_SCENARIO_STORAGE_KEY =
   "gkd-rule-studio-custom-scenarios";
-
-/** 将逗号或换行分隔的 activityIds 设置文本拆分为去空白的非空数组。 */
-export function parseActivityIdsSetting(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return raw
-    .split(/[,，\r\n]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
 
 export function buildCustomScenarioPrompt(snapshot: ParsedGkdSnapshot | null): string {
   const dynamicActivityWarning = isDynamicActivityId(snapshot?.activityId)

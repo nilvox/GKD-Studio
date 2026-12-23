@@ -6,7 +6,8 @@
  * @see testSubscription.ts 导入/导出 payload
  */
 import type { AppRuleDraft, GkdSwipeArg } from "../types/ruleDraft";
-import type { AiMode, AiRuleCandidate } from "./aiModel";
+import type { AiMode } from "../types/aiMode";
+import type { AiRuleCandidate } from "../types/aiRuleCandidate";
 import {
   addAppDraftToTestSubscription,
   createEmptyTestSubscription,

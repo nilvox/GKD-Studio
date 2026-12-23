@@ -1,0 +1,167 @@
+/* 自定义点击坐标编辑器：沿用复制组装面板的深色工具表面，不引入新配色。 */
+.position-editor {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: rgba(9, 14, 20, 0.42);
+}
+
+.position-editor legend {
+  padding: 0 4px;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.position-editor code {
+  color: var(--accent-blue);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.position-editor-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.position-editor-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.position-editor-button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(139, 154, 172, 0.28);
+  border-radius: 10px;
+  background: rgba(25, 34, 46, 0.92);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.position-editor-button:active {
+  transform: translateY(1px);
+}
+
+.position-editor-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.position-editor-button-quiet {
+  color: var(--text-muted);
+}
+
+.position-editor-button:focus-visible,
+.position-editor-field input:focus-visible,
+.position-editor-field select:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+.position-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.position-editor-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.position-editor-field > span {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.position-editor-field input,
+.position-editor-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid rgba(139, 154, 172, 0.24);
+  border-radius: 8px;
+  background: rgba(25, 34, 46, 0.92);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+}
+
+.position-editor-field input[aria-invalid="true"] {
+  border-color: var(--accent-danger);
+}
+
+.position-editor-canvas-scroll {
+  max-height: 42vh;
+  overflow: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: #000000;
+  -webkit-overflow-scrolling: touch;
+}
+
+.position-editor-canvas {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.position-editor-canvas-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+}
+
+.position-editor-node-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed rgba(134, 191, 255, 0.85);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.position-editor-marker {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: rgba(145, 221, 177, 0.9);
+  box-shadow: 0 0 0 2px rgba(3, 7, 12, 0.65);
+  pointer-events: none;
+}
+
+.position-editor-preview,
+.position-editor-error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.position-editor-preview {
+  color: var(--accent-green, var(--text-muted));
+}
+
+.position-editor-preview-warn,
+.position-editor-error {
+  color: var(--accent-danger);
+}

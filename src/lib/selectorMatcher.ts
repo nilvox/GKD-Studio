@@ -9,7 +9,7 @@ import type {
   SelectorPlan,
   SelectorValidation,
 } from "../types/ruleDraft";
-import type { AiRuleCandidate } from "./aiModel";
+import type { AiRuleCandidate } from "../types/aiRuleCandidate";
 import { matchGkdSelectorString } from "./selectorAdapter";
 import { serializePlan } from "./selectorSerialize";
 
@@ -222,6 +222,13 @@ function validateRule(
       "partial",
     );
   }
+  if (hasGlobalAppScopeField(group, rule)) {
+    return emptyValidation(
+      "partial",
+      "规则包含全局应用作用域条件，静态快照验证不完整",
+      "partial",
+    );
+  }
 
   const excluded: string[] = [];
   const unparsed: string[] = [];
@@ -405,6 +412,7 @@ function activityMatches(
   value: string | string[],
 ): boolean {
   if (!snapshot.activityId) return false;
+  const activityId = snapshot.activityId;
   const rawIds = Array.isArray(value) ? value : [value];
   if (rawIds.length === 0) return false;
   return rawIds.some((rawId) => {
@@ -413,7 +421,8 @@ function activityMatches(
     const normalizedId = trimmed.startsWith(".")
       ? `${snapshot.appId}${trimmed}`
       : trimmed;
-    return snapshot.activityId === normalizedId;
+    // GKD 官方 RawAppRuleProps：activityIds 按界面 Id 前缀 startWith 匹配。
+    return activityId.startsWith(normalizedId);
   });
 }
 
@@ -431,5 +440,24 @@ function hasUnsupportedScopeField(
   ] as const;
   return [group, rule].some((scope) =>
     fields.some((key) => (scope as unknown as Record<string, unknown>)[key] !== undefined),
+  );
+}
+
+const GLOBAL_APP_SCOPE_FIELDS = [
+  "matchAnyApp",
+  "matchLauncher",
+  "matchSystemApp",
+  "apps",
+  "disableIfAppGroupMatch",
+] as const;
+
+function hasGlobalAppScopeField(
+  group: AppRuleDraft["groups"][number],
+  rule: RuleDraft,
+): boolean {
+  return [group, rule].some((scope) =>
+    GLOBAL_APP_SCOPE_FIELDS.some(
+      (key) => (scope as unknown as Record<string, unknown>)[key] !== undefined,
+    ),
   );
 }

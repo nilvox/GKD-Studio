@@ -244,9 +244,7 @@ export function switchSwipeAnchorDraft(
       };
     }
   }
-  const fallbackDirection: "up" | "down" | "left" | "right" =
-    draft.direction === "custom" ? "up" : draft.direction;
-  return buildPresetSwipeDraft(fallbackDirection, nextAnchor, duration);
+  return draft;
 }
 
 export function resolveSwipeDraftDirection(
@@ -352,6 +350,10 @@ export function SwipeTrajectoryBar({
   const [anchorSwitchNotice, setAnchorSwitchNotice] = useState<string | null>(
     null,
   );
+  const [undoEntry, setUndoEntry] = useState<{
+    before: SwipeDraftConfig;
+    after: SwipeDraftConfig;
+  } | null>(null);
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const durationInputRef = useRef<HTMLInputElement | null>(null);
   const startHInputRef = useRef<HTMLInputElement | null>(null);
@@ -430,6 +432,13 @@ export function SwipeTrajectoryBar({
     fieldErrors.endVertical,
   ]);
 
+  useEffect(() => {
+    if (!undoEntry) return;
+    if (JSON.stringify(draft) !== JSON.stringify(undoEntry.after)) {
+      setUndoEntry(null);
+    }
+  }, [draft, undoEntry]);
+
   if (!triggerNode && !hasAiSwipeCandidate) {
     return (
       <section className="swipe-trajectory-bar" aria-label="滑动轨迹">
@@ -470,6 +479,12 @@ export function SwipeTrajectoryBar({
         preserveOtherKeys,
       ),
     });
+  };
+
+  const applyTrackChange = (next: SwipeDraftConfig): void => {
+    if (JSON.stringify(next) === JSON.stringify(draft)) return;
+    setUndoEntry({ before: draft, after: next });
+    onDraftChange(next);
   };
 
   return (
@@ -566,7 +581,7 @@ export function SwipeTrajectoryBar({
               type="button"
               onClick={() => {
                 setAnchorSwitchNotice(null);
-                onDraftChange(applySwipeDirectionPreset(draft, item.key));
+                applyTrackChange(applySwipeDirectionPreset(draft, item.key));
               }}
             >
               {item.label}
@@ -585,10 +600,21 @@ export function SwipeTrajectoryBar({
             }`}
             type="button"
             onClick={() => {
+              if (draft.anchor === "screen") return;
               setAnchorSwitchNotice(null);
-              onDraftChange(
-                switchSwipeAnchorDraft(draft, "screen", snapshot, triggerNode),
+              const next = switchSwipeAnchorDraft(
+                draft,
+                "screen",
+                snapshot,
+                triggerNode,
               );
+              if (next === draft) {
+                setAnchorSwitchNotice(
+                  "当前轨迹表达式无法换算为屏幕比例，已保留原草稿；请先修正高级表达式后再切换。",
+                );
+                return;
+              }
+              applyTrackChange(next);
             }}
           >
             按屏幕
@@ -600,6 +626,19 @@ export function SwipeTrajectoryBar({
             }`}
             type="button"
             onClick={() => {
+              if (draft.anchor === "node") return;
+              const next = switchSwipeAnchorDraft(
+                draft,
+                "node",
+                snapshot,
+                triggerNode,
+              );
+              if (next === draft) {
+                setAnchorSwitchNotice(
+                  "当前轨迹表达式无法换算到按节点坐标，已保留原草稿；请先修正高级表达式后再切换。",
+                );
+                return;
+              }
               const outside = isSwipeOutsideTriggerNode(
                 draft,
                 snapshot,
@@ -610,9 +649,7 @@ export function SwipeTrajectoryBar({
                   ? "当前起终点部分落在触发节点边界外，已按节点比例反算；可拖动圆点微调或点击方向预设重置到节点内。"
                   : null,
               );
-              onDraftChange(
-                switchSwipeAnchorDraft(draft, "node", snapshot, triggerNode),
-              );
+              applyTrackChange(next);
             }}
           >
             按节点
@@ -623,6 +660,20 @@ export function SwipeTrajectoryBar({
             </span>
           )}
         </div>
+        {undoEntry && (
+          <button
+            className="swipe-chip-btn swipe-undo-btn"
+            type="button"
+            onClick={() => {
+              const previous = undoEntry.before;
+              setUndoEntry(null);
+              setAnchorSwitchNotice(null);
+              onDraftChange(previous);
+            }}
+          >
+            撤销轨迹修改
+          </button>
+        )}
       </div>
 
       {anchorSwitchNotice && (

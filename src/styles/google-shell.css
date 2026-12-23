@@ -287,7 +287,7 @@ html:not([data-preset="cyberpunk"]) .android-button,
 html:not([data-preset="cyberpunk"]) .android-import-button {
   min-height: 38px;
   padding: 0 14px;
-  border: 1px solid var(--gkd-border);
+  border: 1px solid var(--gkd-border-strong);
   border-radius: var(--gkd-radius-btn, 999px);
   background: var(--gkd-surface-2);
   color: var(--gkd-text);
@@ -1198,7 +1198,7 @@ html:not([data-preset="cyberpunk"]) .android-ai-config-form .android-ai-toggle-r
 .gkd-mode-segment button.active {
   background: var(--gkd-surface);
   color: var(--gkd-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--gkd-shadow-card);
 }
 
 /* ---- 浮动气泡提示（android-main-toast）位置与多预设适配（不占布局空间） ---- */

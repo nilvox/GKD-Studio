@@ -92,6 +92,32 @@ describe("device api", () => {
     expect(calls.some((url) => url.endsWith("/api/updateSubscription"))).toBe(false);
   });
 
+  it("rejects invalid globalGroups before syncing a subscription", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      calls.push(String(input));
+      if (String(input).endsWith("/api/getServerInfo")) {
+        return jsonResponse(stable113Info);
+      }
+      return jsonResponse({ message: "ok" });
+    });
+
+    const client = await createDeviceApiClient("http://127.0.0.1:8888");
+    await expect(client.updateSubscription({
+      id: 0,
+      name: "test",
+      version: 1,
+      author: "local",
+      apps: [],
+      globalGroups: [{
+        key: 1,
+        name: "全局",
+        rules: [{ key: 2, matches: ["A"], priorityTime: -1 }],
+      }],
+    })).rejects.toThrow("priorityTime");
+    expect(calls.some((url) => url.endsWith("/api/updateSubscription"))).toBe(false);
+  });
+
   it.each([
     ["stable 1.13.2", stable113Info],
     ["beta 1.13.0-beta-2", beta113Info],

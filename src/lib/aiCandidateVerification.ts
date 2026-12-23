@@ -1,5 +1,5 @@
 import { DANGEROUS_CLICK_WORDS } from "../data/riskWords";
-import type { AiRuleCandidate } from "./aiModel";
+import type { AiRuleCandidate } from "../types/aiRuleCandidate";
 import type {
   NormalizedSnapshotNode,
   ParsedGkdSnapshot,
@@ -20,6 +20,8 @@ import { validateAppRuleAgainstSnapshot } from "./selectorMatcher";
 import { buildVisualTargetIds, findSafeClickableAncestor } from "./visualTarget";
 import { normalizeSwipeArgForCompare } from "./swipeExpression";
 import { evaluateSwipeGuardrails } from "./swipeGuardrails";
+
+const MAX_AI_REPAIR_ROUNDS = 3;
 
 export type AiVerificationFailureCode =
   | "app_mismatch"
@@ -610,6 +612,7 @@ function activityMatches(
   value: string | string[],
 ): boolean {
   if (!snapshot.activityId) return false;
+  const activityId = snapshot.activityId;
   const rawIds = Array.isArray(value) ? value : [value];
   if (rawIds.length === 0) return false;
   return rawIds.some((rawId) => {
@@ -618,7 +621,8 @@ function activityMatches(
     const normalizedId = trimmed.startsWith(".")
       ? `${snapshot.appId}${trimmed}`
       : trimmed;
-    return snapshot.activityId === normalizedId;
+    // 与 GKD 官方 activityIds 语义一致：'.' 开头补 appId，其余按前缀 startWith 匹配。
+    return activityId.startsWith(normalizedId);
   });
 }
 
@@ -2018,6 +2022,7 @@ export interface AutoRepairLoopResult extends RerankedAiCandidatesResult {
   autoRepairTriggered: boolean;
   autoRepairReasons: string[];
   autoRepairSucceeded: boolean;
+  autoRepairError?: string;
 }
 
 /**
@@ -2047,7 +2052,10 @@ export async function runAiAutoRepairLoop(
   } = input;
   const effectiveOptions = options ?? input.options;
 
-  const maxRounds = Math.max(0, Math.floor(maxRepairRounds));
+  const maxRounds = Math.min(
+    MAX_AI_REPAIR_ROUNDS,
+    Math.max(0, Math.floor(maxRepairRounds)),
+  );
 
   // 首轮确定性纠偏（只做一次，后续复用已纠偏候选避免重复计数）
   let totalRepairedCount = 0;
@@ -2094,6 +2102,7 @@ export async function runAiAutoRepairLoop(
 
   let latestAssessment = initialAssessment;
   let autoRepairTriggered = false;
+  let autoRepairError: string | undefined;
 
   for (let round = 1; round <= maxRounds; round += 1) {
     if (!latestAssessment.needsRepair) break;
@@ -2116,11 +2125,16 @@ export async function runAiAutoRepairLoop(
     let roundCandidates: AiRuleCandidate[] = [];
     try {
       roundCandidates = await requestRepairCandidates(failurePrompt);
-    } catch {
+    } catch (cause) {
+      autoRepairError =
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "自动返修请求失败";
       break;
     }
 
     if (roundCandidates.length === 0) {
+      autoRepairError = "自动返修未返回候选";
       break;
     }
 
@@ -2196,6 +2210,7 @@ export async function runAiAutoRepairLoop(
     autoRepairTriggered,
     autoRepairReasons: initialAssessment.reasons,
     autoRepairSucceeded,
+    ...(autoRepairError ? { autoRepairError } : {}),
   };
 }
 

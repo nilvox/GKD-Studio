@@ -422,7 +422,7 @@ html[data-preset] .copy-rule-panel-field textarea,
 html[data-preset] .copy-rule-panel-search input,
 html[data-preset] .copy-rule-panel-scenario select {
   border: 1.5px solid var(--gkd-border-strong) !important;
-  background: var(--gkd-surface) !important;
+  background: var(--gkd-surface-2) !important;
   color: var(--gkd-text) !important;
   box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.02);
 }
@@ -434,7 +434,7 @@ html[data-preset] .copy-rule-panel-field select:focus,
 html[data-preset] .copy-rule-panel-field textarea:focus,
 html[data-preset] .copy-rule-panel-search input:focus {
   border-color: var(--gkd-primary) !important;
-  outline: 2px solid var(--gkd-primary-soft);
+  outline: 2px solid var(--gkd-primary);
   outline-offset: 1px;
 }
 html[data-preset] input::placeholder,

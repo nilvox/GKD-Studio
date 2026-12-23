@@ -57,6 +57,20 @@ describe("announcement module", () => {
       expect(validateAnnouncement({ id: "1", title: "t", content: "c", type: "notice" })).toBe(false);
       expect(validateAnnouncement({ id: "1", enabled: true, title: "t", content: "c", type: "other" })).toBe(false);
     });
+
+    it("rejects malformed optional fields", () => {
+      const valid: Announcement = {
+        id: "ann-optional",
+        enabled: true,
+        title: "更新",
+        content: "内容",
+        type: "update",
+      };
+      expect(validateAnnouncement({ ...valid, forced: "false" })).toBe(false);
+      expect(validateAnnouncement({ ...valid, versionCode: "30001" })).toBe(false);
+      expect(validateAnnouncement({ ...valid, mirrors: [1] })).toBe(false);
+      expect(validateAnnouncement({ ...valid, apkUrl: 123 })).toBe(false);
+    });
   });
 
   describe("shouldShowAnnouncement (防打扰核心规则)", () => {
@@ -187,6 +201,26 @@ describe("announcement module", () => {
 
       const res = await fetchAnnouncement({ endpoints: ["https://test.com/fail"] });
       expect(res).toEqual(cached);
+    });
+
+    it("removes the external abort listener after fetching", async () => {
+      const controller = new AbortController();
+      const addSpy = vi.spyOn(controller.signal, "addEventListener");
+      const removeSpy = vi.spyOn(controller.signal, "removeEventListener");
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ ok: false, json: async () => null }),
+      );
+
+      await fetchAnnouncement({
+        signal: controller.signal,
+        endpoints: ["https://test.com/gone"],
+      });
+
+      expect(addSpy).toHaveBeenCalled();
+      const handler = addSpy.mock.calls.find((call) => call[0] === "abort")?.[1];
+      expect(handler).toBeTypeOf("function");
+      expect(removeSpy).toHaveBeenCalledWith("abort", handler);
     });
   });
 

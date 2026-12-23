@@ -697,9 +697,13 @@ function formatTreeExcerpt(
   fullscreenMasks: NormalizedSnapshotNode[],
 ): string[] {
   if (includeFullTree) {
+    const nodes = snapshot.nodes.slice(0, 800);
     return [
       `节点数量 ${snapshot.nodes.length}，输出完整节点树：`,
-      ...snapshot.nodes.map((node) => formatIndentedNode(node)),
+      ...nodes.map((node) => formatIndentedNode(node)),
+      ...(snapshot.nodes.length > nodes.length
+        ? [`... 已省略 ${snapshot.nodes.length - nodes.length} 个节点`]
+        : []),
     ];
   }
 
@@ -882,7 +886,12 @@ function formatNodeDetail(node: NormalizedSnapshotNode): string {
 
 function formatIndentedNode(node: NormalizedSnapshotNode): string {
   // 保留真实层级缩进，并在行内显式标注 d=/p=#，避免超深节点把父子看成兄弟
-  return `${"  ".repeat(Math.max(0, node.attr.depth))}${formatNodeLine(node)}`;
+  const depth = Math.min(64, Math.max(0, Number.isFinite(node.attr.depth) ? Math.floor(node.attr.depth) : 0));
+  return `${"  ".repeat(depth)}${formatNodeLine(node)}`;
+}
+
+function clipNodeText(value: string, max = 200): string {
+  return value.length > max ? value.slice(0, max) + "…" : value;
 }
 
 function formatNodeLine(node: NormalizedSnapshotNode): string {
@@ -896,10 +905,10 @@ function formatNodeLine(node: NormalizedSnapshotNode): string {
     `p=#${node.pid}`,
     `idx=${node.attr.index}`,
     `${width}x${height}`,
-    node.attr.vid ? `vid=${node.attr.vid}` : "",
-    node.attr.id ? `id=${node.attr.id}` : "",
-    node.attr.text ? `text=${JSON.stringify(node.attr.text)}` : "",
-    node.attr.desc ? `desc=${JSON.stringify(node.attr.desc)}` : "",
+    node.attr.vid ? `vid=${clipNodeText(node.attr.vid)}` : "",
+    node.attr.id ? `id=${clipNodeText(node.attr.id)}` : "",
+    node.attr.text ? `text=${JSON.stringify(clipNodeText(node.attr.text))}` : "",
+    node.attr.desc ? `desc=${JSON.stringify(clipNodeText(node.attr.desc))}` : "",
     `bounds=${node.attr.left},${node.attr.top},${node.attr.right},${node.attr.bottom}`,
   ].filter(Boolean);
   return parts.join(" ");

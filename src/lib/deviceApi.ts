@@ -19,6 +19,7 @@ import { screenshotMimeType } from "./screenshotFormat";
 import {
   formatGkdRuleValidationIssues,
   validateAppRuleDraft,
+  validateSubscriptionDraft,
 } from "./gkdRuleValidation";
 
 interface RpcError {
@@ -133,17 +134,15 @@ export async function createDeviceApiClient(input: string): Promise<DeviceApiCli
       return postJson<RawGkdSnapshot>(origin, "captureSnapshot");
     },
     updateSubscription: async (subscription) => {
-      for (const app of subscription.apps) {
-        const validation = validateAppRuleDraft(app, {
-          strict: false,
-          // 订阅同步会同时覆盖测试规则；先拦截字段类型错误。
-          validateSelectors: false,
-        });
-        if (!validation.valid) {
-          throw new Error(
-            `本地规则校验失败（${app.id || "未知应用"}）：${formatGkdRuleValidationIssues(validation)}`,
-          );
-        }
+      const validation = validateSubscriptionDraft(subscription, {
+        strict: false,
+        // 订阅同步会同时覆盖测试规则；先拦截字段类型与全局规则错误。
+        validateSelectors: false,
+      });
+      if (!validation.valid) {
+        throw new Error(
+          `本地规则校验失败：${formatGkdRuleValidationIssues(validation)}`,
+        );
       }
       await postJson(origin, "updateSubscription", subscription);
     },

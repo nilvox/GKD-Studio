@@ -328,6 +328,7 @@ export function AndroidAiCandidateCard({
 }) {
   const selectors = collectAiCandidateSelectors(candidate);
   const [copiedJson5, setCopiedJson5] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const swipeSummaries = useMemo(
     () => collectCandidateSwipeSummaries(candidate),
     [candidate],
@@ -382,6 +383,13 @@ export function AndroidAiCandidateCard({
     }
   }, [copyBlockedError, swipeHardErrors.length]);
 
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
+
   async function copyCandidateJson5(
     event: MouseEvent<HTMLButtonElement>,
   ): Promise<void> {
@@ -393,7 +401,11 @@ export function AndroidAiCandidateCard({
     setCopyBlockedError(null);
     await copyTextToClipboard(stringifyRuleDraft(candidate.app));
     setCopiedJson5(true);
-    window.setTimeout(() => setCopiedJson5(false), 1300);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopiedJson5(false);
+    }, 1300);
   }
 
   const unparsed = candidateValidation?.unparsedMatches ?? [];

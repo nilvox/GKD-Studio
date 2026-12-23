@@ -8,6 +8,7 @@
  */
 
 import { redactSecretValue, redactSecrets } from "./secretRedaction";
+import { readMirroredPref } from "./nativePrefs";
 
 export type DebugLogCategory =
   | "snapshot"
@@ -35,7 +36,9 @@ const AI_PROFILES_STORAGE_KEY = "gkd-rule-studio-ai-profiles";
 const MIN_LITERAL_SECRET_LENGTH = 8;
 
 let entries: DebugLogEntry[] = [];
-let flushSeq = 0;
+const entrySequence = new WeakMap<DebugLogEntry, number>();
+let nextEntrySeq = 1;
+let lastFlushedSeq = 0;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function readApiKeyCandidate(value: unknown, acc: string[]): void {
@@ -48,10 +51,8 @@ function readApiKeyCandidate(value: unknown, acc: string[]): void {
 
 export function collectConfiguredSecrets(): string[] {
   const secrets: string[] = [];
-  if (typeof localStorage === "undefined") return secrets;
-
   try {
-    const rawConfig = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
+    const rawConfig = readMirroredPref(AI_CONFIG_STORAGE_KEY);
     if (rawConfig) {
       const parsed = JSON.parse(rawConfig) as { apiKey?: unknown } | null;
       readApiKeyCandidate(parsed?.apiKey, secrets);
@@ -61,7 +62,7 @@ export function collectConfiguredSecrets(): string[] {
   }
 
   try {
-    const rawProfiles = localStorage.getItem(AI_PROFILES_STORAGE_KEY);
+    const rawProfiles = readMirroredPref(AI_PROFILES_STORAGE_KEY);
     if (rawProfiles) {
       const parsed = JSON.parse(rawProfiles) as {
         profiles?: Array<{ config?: { apiKey?: unknown } }>;
@@ -113,6 +114,8 @@ export function debugLog(
     detail: detail !== undefined ? redactSecrets(detail, { secrets }) : undefined,
     payload: payload !== undefined ? safePayload(payload, secrets) : undefined,
   };
+  entrySequence.set(entry, nextEntrySeq);
+  nextEntrySeq += 1;
   entries.push(entry);
   if (entries.length > MAX_ENTRIES) {
     entries = entries.slice(-MAX_ENTRIES);
@@ -242,7 +245,7 @@ export function exportDebugReport(): string {
 /** Clear all in-memory and persisted log entries. */
 export function clearDebugLog(): void {
   entries = [];
-  flushSeq = 0;
+  lastFlushedSeq = nextEntrySeq - 1;
   if (flushTimer !== null) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -268,12 +271,17 @@ function scheduleFlush(): void {
 /** POST new entries to the ADB helper (phone→PC via adb reverse).
  *  Fails silently if the helper is not reachable. */
 export async function flushToAdbHelper(): Promise<boolean> {
-  if (entries.length <= flushSeq) return true;
+  const pending = entries
+    .map((entry) => ({ entry, seq: entrySequence.get(entry) ?? 0 }))
+    .filter(({ seq }) => seq > lastFlushedSeq);
+  if (pending.length === 0) return true;
+  const maxSeq = pending.reduce(
+    (max, { seq }) => Math.max(max, seq),
+    lastFlushedSeq,
+  );
 
   const secrets = collectConfiguredSecrets();
-  const newEntries = entries
-    .slice(flushSeq)
-    .map((entry) => redactDebugEntry(entry, secrets));
+  const newEntries = pending.map(({ entry }) => redactDebugEntry(entry, secrets));
   const body = redactSecrets(JSON.stringify({ entries: newEntries }), { secrets });
 
   const controller = new AbortController();
@@ -286,7 +294,7 @@ export async function flushToAdbHelper(): Promise<boolean> {
       signal: controller.signal,
     });
     if (response.ok) {
-      flushSeq = entries.length;
+      lastFlushedSeq = Math.max(lastFlushedSeq, maxSeq);
       return true;
     }
   } catch {

@@ -1,4 +1,4 @@
-import type { AiRuleCandidate } from "../aiModel";
+import type { AiRuleCandidate } from "../../types/aiRuleCandidate";
 import { generateRegionSelectorCandidates } from "../regionCandidates";
 import {
   evaluateGkdSwipeArg,

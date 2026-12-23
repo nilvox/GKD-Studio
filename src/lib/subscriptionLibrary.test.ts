@@ -279,6 +279,38 @@ describe("global rule groups and categories", () => {
     }))).toThrow("enable");
   });
 
+  it("rejects invalid advanced field values before a library group can be previewed or copied", () => {
+    const base = { id: 1, name: "订阅", version: 1 };
+    expect(() => parseLibrarySubscription(JSON5.stringify({
+      ...base,
+      apps: [{
+        id: "com.demo",
+        name: "Demo",
+        groups: [{
+          key: 1,
+          name: "应用规则",
+          rules: [{ key: 2, matches: ['[text="关闭"]'], matchDelay: "bad" }],
+        }],
+      }],
+    }))).toThrow("matchDelay");
+    expect(() => parseLibrarySubscription(JSON5.stringify({
+      ...base,
+      globalGroups: [{
+        key: 1,
+        name: "全局规则",
+        rules: [{ key: 2, matches: ['[text="关闭"]'], actionMaximum: 0 }],
+      }],
+    }))).toThrow("actionMaximum");
+    // inspect* returns readable error instead of throwing.
+    const inspected = inspectLibraryGlobalGroup({
+      key: 1,
+      name: "全局规则",
+      rules: [{ key: 2, matches: "A", priorityActionMaximum: "bad" }],
+    });
+    expect(inspected.globalGroup).toBeUndefined();
+    expect(inspected.error).toContain("priorityActionMaximum");
+  });
+
   it("inspects, selects and copies a global rule group without mutation", () => {
     const original = globalSource();
     const before = JSON.stringify(original);

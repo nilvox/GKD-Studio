@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { computeResizedSheetHeight } from "./sheetResize";
+import {
+  computeKeyboardResizedSheetHeight,
+  computeResizedSheetHeight,
+} from "./sheetResize";
 
 describe("sheet resize", () => {
   it("moves with the drag distance and keeps the result at the release position", () => {
@@ -27,5 +30,14 @@ describe("sheet resize", () => {
     expect(
       computeResizedSheetHeight({ ...base, currentY: 0 }),
     ).toBe(900);
+  });
+
+  it("adjusts sheet height with keyboard keys and clamps", () => {
+    const base = { currentHeight: 500, viewportHeight: 900, minHeight: 160 };
+    expect(computeKeyboardResizedSheetHeight({ ...base, key: "ArrowUp" })).toBe(524);
+    expect(computeKeyboardResizedSheetHeight({ ...base, key: "ArrowDown" })).toBe(476);
+    expect(computeKeyboardResizedSheetHeight({ ...base, key: "Home" })).toBe(160);
+    expect(computeKeyboardResizedSheetHeight({ ...base, key: "End" })).toBe(900);
+    expect(computeKeyboardResizedSheetHeight({ ...base, key: "Escape" })).toBe(500);
   });
 });

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
   RefObject,
   TouchEvent as ReactTouchEvent,
 } from "react";
-import { computeResizedSheetHeight } from "./sheetResize";
+import {
+  computeKeyboardResizedSheetHeight,
+  computeResizedSheetHeight,
+} from "../../lib/sheetResize";
 
 interface SheetDragState {
   startY: number;
@@ -116,6 +120,38 @@ export function useSheetResize<T extends HTMLElement = HTMLElement>(
     finishDrag();
   }
 
+  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!open) return;
+    if (
+      event.key !== "ArrowUp" &&
+      event.key !== "ArrowDown" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const panel = panelRef.current;
+    const currentHeight =
+      heightRef.current ??
+      panel?.getBoundingClientRect().height ??
+      minHeight;
+    const nextHeight = computeKeyboardResizedSheetHeight({
+      currentHeight,
+      key: event.key,
+      viewportHeight: window.innerHeight,
+      minHeight,
+    });
+    heightRef.current = nextHeight;
+    setSheetHeight(nextHeight);
+    if (
+      options.collapseBelow !== undefined &&
+      nextHeight < options.collapseBelow
+    ) {
+      options.onCollapse?.();
+    }
+  }
+
   function onTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
     if (typeof window !== "undefined" && "PointerEvent" in window) return;
     const touch = event.touches[0];
@@ -154,6 +190,11 @@ export function useSheetResize<T extends HTMLElement = HTMLElement>(
     panelStyle,
     dragging,
     handleProps: {
+      role: "separator" as const,
+      tabIndex: 0,
+      "aria-label": "调整面板高度（方向键上下，Home 最小，End 最大）",
+      "aria-orientation": "horizontal" as const,
+      onKeyDown,
       onPointerDown,
       onPointerMove,
       onPointerUp: onPointerEnd,

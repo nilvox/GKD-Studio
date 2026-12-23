@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatGkdRuleValidationIssues,
   validateAppRuleDraft,
+  validateGlobalRuleGroup,
+  validateSubscriptionDraft,
 } from "./gkdRuleValidation";
 
 describe("gkd rule runtime validation", () => {
@@ -558,5 +560,53 @@ describe("swipe rule non-strict (external subscription) validation", () => {
     expect(hasIssue(validation, "app.groups[0].rules[0].actionMaximumKey", "type")).toBe(true);
     expect(hasIssue(validation, "app.groups[0].rules[0].versionCode.include", "type")).toBe(true);
     expect(hasIssue(validation, "app.groups[0].rules[0].versionName.include", "type")).toBe(true);
+  });
+
+  it("validates global rule groups with their official field set", () => {
+    const valid = validateGlobalRuleGroup({
+      key: 1,
+      name: "全局弹窗",
+      matchAnyApp: false,
+      apps: [{ id: "com.demo", enable: true, versionCode: { minimum: 10 } }],
+      rules: [{ key: 2, matches: '[text="关闭"]', action: "clickCenter", matchDelay: 50 }],
+    }, { strict: true, validateSelectors: false });
+    expect(valid.valid).toBe(true);
+
+    const invalid = validateGlobalRuleGroup({
+      key: 1,
+      name: "全局弹窗",
+      matchAnyApp: "yes",
+      apps: [{ id: "com.demo", enable: "yes" }],
+      rules: [{ key: 2, matches: "A", matchDelay: "bad", activityIds: ["Bad"] }],
+    }, { strict: true, validateSelectors: false });
+    expect(invalid.valid).toBe(false);
+    expect(hasIssue(invalid, "globalGroup.matchAnyApp", "type")).toBe(true);
+    expect(hasIssue(invalid, "globalGroup.apps[0].enable", "type")).toBe(true);
+    expect(hasIssue(invalid, "globalGroup.rules[0].matchDelay", "type")).toBe(true);
+    expect(hasIssue(invalid, "globalGroup.rules[0].activityIds", "unknown-field")).toBe(true);
+  });
+
+  it("reports subscription-level errors in both apps and global groups", () => {
+    const validation = validateSubscriptionDraft({
+      id: 1,
+      name: "测试订阅",
+      version: 1,
+      author: "local",
+      apps: [{
+        id: "com.demo",
+        name: "Demo",
+        groups: [{ key: 1, name: "g", rules: [{ matches: "A", matchDelay: "bad" }] }],
+      }],
+      globalGroups: [{
+        key: 2,
+        name: "全局",
+        rules: [{ key: 3, matches: "B", actionMaximum: 0 }],
+      }],
+      categories: [{ key: 1, name: "分类", enable: "yes" }],
+    }, { strict: false, validateSelectors: false });
+    expect(validation.valid).toBe(false);
+    expect(hasIssue(validation, "subscription.apps[0].groups[0].rules[0].matchDelay", "type")).toBe(true);
+    expect(hasIssue(validation, "subscription.globalGroups[0].rules[0].actionMaximum", "value")).toBe(true);
+    expect(hasIssue(validation, "subscription.categories[0].enable", "type")).toBe(true);
   });
 });

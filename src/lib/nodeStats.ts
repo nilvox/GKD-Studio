@@ -20,10 +20,13 @@ export function getSnapshotNodeStats(snapshot: ParsedGkdSnapshot): SnapshotNodeS
     zeroSize: 0,
   };
   for (const node of snapshot.nodes) {
+    if (node.missingAttr) {
+      stats.missingAttr += 1;
+      continue;
+    }
     const attr = node.attr;
     const width = attr.right - attr.left;
     const height = attr.bottom - attr.top;
-    if (node.missingAttr) stats.missingAttr += 1;
     if (width <= 0 || height <= 0) stats.zeroSize += 1;
     if (attr.visibleToUser && width > 0 && height > 0) stats.visible += 1;
     if (attr.clickable) stats.clickable += 1;

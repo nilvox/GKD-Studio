@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FullSelectorEditor } from "./FullSelectorEditor";
 import type { ParsedGkdSnapshot, NormalizedSnapshotNode } from "../types/gkdSnapshot";
 import type { SelectorCandidate } from "../types/ruleDraft";
 import { copyTextToClipboard } from "../lib/clipboard";
@@ -60,18 +61,29 @@ export function ConditionEditor({
   const [loadedCandidate, setLoadedCandidate] = useState(candidate);
   const [advanced, setAdvanced] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  const [allowCountdownContains, setAllowCountdownContains] = useState(false);
 
   useEffect(() => {
     setLoadedCandidate(candidate);
     setDraft(model.supported ? model.draft : null);
+    setAllowCountdownContains(false);
   }, [candidate, model]);
+
+  useEffect(() => {
+    setAllowCountdownContains(false);
+  }, [draft]);
 
   const result = useMemo(
     () =>
       draft
-        ? applyConditionEditorDraft({ snapshot, candidate, draft })
+        ? applyConditionEditorDraft({
+            snapshot,
+            candidate,
+            draft,
+            allowCountdownContains,
+          })
         : { candidate: null, previewCandidate: undefined, validation: null },
-    [candidate, draft, snapshot],
+    [allowCountdownContains, candidate, draft, snapshot],
   );
 
   useEffect(() => {
@@ -103,6 +115,12 @@ export function ConditionEditor({
           </button>
         </header>
         <p role="status">{reason} 条件未做部分改写，完整原文保留如下。</p>
+        <FullSelectorEditor
+          snapshot={snapshot}
+          candidate={candidate}
+          onPreview={onPreview}
+          onApply={onApply}
+        />
         <pre>{JSON.stringify(candidate.rule, null, 2)}</pre>
         <button
           type="button"
@@ -172,6 +190,15 @@ export function ConditionEditor({
           </dd>
         </div>)}</dl>
       </details>}
+      <details className="condition-editor-full-selector">
+        <summary>完整选择器编辑器（@ 目标 / 逻辑 / 节点关系 / getChild / getPrev / 数量）</summary>
+        <FullSelectorEditor
+          snapshot={snapshot}
+          candidate={candidate}
+          onPreview={onPreview}
+          onApply={onApply}
+        />
+      </details>
       <ConditionFields
         label={isSwipeRule ? "触发节点" : "点击目标"}
         value={draft.target}
@@ -294,6 +321,16 @@ export function ConditionEditor({
           </span>
         )}
         {result.normalizations?.map((note) => <span key={note}>{note}</span>)}
+        {!allowCountdownContains &&
+          result.countdownSuggestions &&
+          result.countdownSuggestions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setAllowCountdownContains(true)}
+            >
+              改为包含匹配
+            </button>
+          )}
         {result.previewCandidate &&
           !result.previewCandidate.rule.fastQuery &&
           result.previewCandidate.rule.matches.some((selector) => selector.includes("~=")) && (

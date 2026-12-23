@@ -199,6 +199,18 @@ html[data-preset="m3-sky"][data-mode] .android-snapshot-chooser {
   outline-offset: 2px;
 }
 
+.android-button:disabled,
+.android-icon-button:disabled,
+.android-import-button:disabled,
+.android-input:disabled,
+.android-select:disabled,
+.android-textarea:disabled,
+.gkd-mode-segment button:disabled,
+.gkd-preset-tile:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .android-button.android-button-primary {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),

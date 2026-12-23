@@ -71,16 +71,42 @@ function openDraftDatabase(messages: DraftStoreMessages): Promise<IDBDatabase> {
     return Promise.reject(new Error(messages.unavailable));
   }
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DRAFT_DATABASE, 1);
+    let settled = false;
+    let request: IDBOpenDBRequest;
+    const timer = globalThis.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(messages.failed));
+    }, 10_000);
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      globalThis.clearTimeout(timer);
+      fn();
+    };
+    try {
+      request = indexedDB.open(DRAFT_DATABASE, 1);
+    } catch (error) {
+      globalThis.clearTimeout(timer);
+      reject(draftStorageError(messages, error));
+      return;
+    }
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(DRAFT_STORE)) {
         database.createObjectStore(DRAFT_STORE);
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(draftStorageError(messages, request.error));
-    request.onblocked = () => reject(new Error(messages.blocked));
+    request.onsuccess = () => {
+      const database = request.result;
+      if (settled) {
+        database.close();
+        return;
+      }
+      finish(() => resolve(database));
+    };
+    request.onerror = () => finish(() => reject(draftStorageError(messages, request.error)));
+    request.onblocked = () => finish(() => reject(new Error(messages.blocked)));
   });
 }
 

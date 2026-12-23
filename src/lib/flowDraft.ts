@@ -39,11 +39,19 @@ const MAX_STEP_TREE_LINES = 120;
 export function createFlowAppRuleDraft(
   input: FlowDraftInput,
 ): AppRuleDraft | null {
-  const buildableSteps = input.steps.filter(isBuildableStep);
+  const buildableEntries = input.steps
+    .map((step, originalIndex) => ({ step, originalIndex }))
+    .filter((entry): entry is { step: BuildableFlowStep; originalIndex: number } =>
+      isBuildableStep(entry.step));
+  const buildableSteps = buildableEntries.map((entry) => entry.step);
   const firstStep = buildableSteps[0];
   if (!firstStep) return null;
-  const rules = buildableSteps.map((step, index) =>
-    createFlowRule(step, index, buildableSteps),
+  const keyByOriginalIndex = new Map<number, number>();
+  buildableEntries.forEach((entry, index) => {
+    keyByOriginalIndex.set(entry.originalIndex, index + 1);
+  });
+  const rules = buildableEntries.map((entry, index) =>
+    createFlowRule(entry.step, index, buildableSteps, keyByOriginalIndex),
   );
   const groupFastQuery = rules.every((rule) => rule.fastQuery === true);
 
@@ -182,11 +190,19 @@ function createFlowRule(
   step: BuildableFlowStep,
   index: number,
   steps: BuildableFlowStep[],
+  keyByOriginalIndex?: ReadonlyMap<number, number>,
 ): RuleDraft {
   const key = index + 1;
+  const explicitPreKeys = step.preKeys && step.preKeys.length > 0
+    ? step.preKeys
+      .map((originalOneBasedKey) => keyByOriginalIndex?.get(originalOneBasedKey - 1))
+      .filter((mapped): mapped is number => mapped !== undefined && mapped < key)
+    : [];
   const preKeys =
-    step.preKeys && step.preKeys.length > 0
-      ? step.preKeys
+    explicitPreKeys.length > 0
+      ? [...new Set(explicitPreKeys)].sort((a, b) => a - b)
+      : step.preKeys && step.preKeys.length > 0
+        ? undefined
       : index === 0
         ? undefined
         : steps.slice(0, index).map((_, previousIndex) => previousIndex + 1);

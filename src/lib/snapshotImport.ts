@@ -15,9 +15,13 @@
 import { unzipSync } from "fflate";
 import type { ParsedGkdSnapshot, RawGkdSnapshot } from "../types/gkdSnapshot";
 import { normalizeSnapshot } from "./snapshotNormalize";
+import { readBlobAsArrayBuffer } from "./blobBytes";
 
 const MAX_ZIP_BYTES = 80 * 1024 * 1024;
 const MAX_ENTRIES = 1500;
+const MAX_SINGLE_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_UNZIPPED_BYTES = 160 * 1024 * 1024;
+const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const IMPORT_TIMEOUT_MS = 25_000;
 
 const LINK_PATTERNS = [
@@ -90,15 +94,27 @@ function extractFromZip(
   bytes: Uint8Array,
   sourceName: string,
   depth = 0,
+  budget = { entries: 0, bytes: 0 },
 ): ParsedGkdSnapshot[] {
   if (depth > 2) return [];
-  const entries = unzipSync(bytes);
+  const entries = unzipSync(bytes, {
+    filter: (file) => {
+      budget.entries += 1;
+      if (budget.entries > MAX_ENTRIES) throw new Error("ZIP 条目过多");
+      if (file.originalSize > MAX_SINGLE_ENTRY_BYTES) {
+        throw new Error("ZIP 单个文件解压后过大");
+      }
+      budget.bytes += file.originalSize;
+      if (budget.bytes > MAX_UNZIPPED_BYTES) throw new Error("ZIP 解压后总体积过大");
+      return true;
+    },
+  });
   const names = Object.keys(entries);
-  if (names.length > MAX_ENTRIES) throw new Error("ZIP 条目过多");
 
   const jsonName = findEntry(entries, [".json"]);
   const imageName = findEntry(entries, [".png", ".webp", ".jpg", ".jpeg"]);
   if (jsonName && imageName) {
+    if (entries[jsonName].byteLength > MAX_JSON_BYTES) throw new Error("snapshot.json 过大");
     const raw = JSON.parse(new TextDecoder().decode(entries[jsonName])) as RawGkdSnapshot;
     if (!raw || !Array.isArray(raw.nodes)) throw new Error("snapshot.json 缺少 nodes");
     const imageBytes = entries[imageName];
@@ -118,7 +134,7 @@ function extractFromZip(
   const nested = names.filter((name) => name.toLowerCase().endsWith(".zip"));
   const result: ParsedGkdSnapshot[] = [];
   for (const name of nested) {
-    result.push(...extractFromZip(entries[name], sourceName || name, depth + 1));
+    result.push(...extractFromZip(entries[name], sourceName || name, depth + 1, budget));
   }
   return result;
 }
@@ -128,7 +144,7 @@ export async function importSnapshotsFromZip(
   sourceName: string,
 ): Promise<ParsedGkdSnapshot[]> {
   if (blob.size > MAX_ZIP_BYTES) throw new Error("ZIP 文件太大");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const bytes = new Uint8Array(await readBlobAsArrayBuffer(blob));
   if (!isZip(bytes)) throw new Error("不是有效的 ZIP 文件");
   const snapshots = extractFromZip(bytes, sourceName);
   if (snapshots.length === 0) {
@@ -140,12 +156,19 @@ export async function importSnapshotsFromZip(
 async function resolveImportIdFromSnapshotLink(
   snapshotId: number,
 ): Promise<number | null> {
-  const response = await fetch(
-    `https://api.gkd.li/snapshot-detect/getImportId?id=${snapshotId}`,
-  );
-  if (!response.ok) return null;
-  const value: unknown = await response.json();
-  return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), IMPORT_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://api.gkd.li/snapshot-detect/getImportId?id=${snapshotId}`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) return null;
+    const value: unknown = await response.json();
+    return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export async function importSnapshotsFromLink(
