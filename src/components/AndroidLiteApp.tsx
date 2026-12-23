@@ -6,33 +6,13 @@
  * @see ScreenshotCanvas 放大镜交互
  * @see deviceApi HTTP 通信
  */
-import {
-  BookOpen,
-  Camera,
-  ListChecks,
-  Settings,
-  } from "lucide-react";
+import { BookOpen, Camera, ListChecks, Settings } from "lucide-react";
 
 
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  } from "react";
-import {
-  DEFAULT_RULE_SETTINGS,
-  } from "../data/ruleSettings";
-import {
-  loadCustomScenarios,
-  type CustomScenario,
-} from "../lib/customScenario";
-import {
-  resolveAndroidFlowCanvasSnapshots,
-  resolveAndroidSnapshotOpenMode,
-  } from "../lib/androidLiteFlow";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+
+import { resolveAndroidFlowCanvasSnapshots, resolveAndroidSnapshotOpenMode } from "../lib/androidLiteFlow";
 
 
 import { getSnapshotNodeStats } from "../lib/nodeStats";
@@ -42,95 +22,35 @@ import { getSnapshotNodeStats } from "../lib/nodeStats";
 
 
 
-import {
-  type DeviceApiClient,
-} from "../lib/deviceApi";
 
-import {
-  buildFlowHelpPrompt,
-  createFlowAppRuleDraft,
-  stringifyFlowRuleDraft,
-} from "../lib/flowDraft";
+
+import { buildFlowHelpPrompt, createFlowAppRuleDraft, stringifyFlowRuleDraft } from "../lib/flowDraft";
 import { buildHelpPrompt } from "../lib/helpPrompt";
-import {
-  getActiveAiProfile,
-  loadAiProfileStore,
-  loadAiConfig,
-  type AiConnectionStatus,
-  type AiModelConfig,
-  type AiModelProfileStore,
-  type AiRuleCandidate,
-  loadConnectionStatus,
-  } from "../lib/aiModel";
-import {
-  buildPresetSwipeDraft,
-  evaluateGkdSwipeArg,
-  } from "../lib/swipeExpression";
-import {
-  buildCoordinateEnv,
-  resolveSwipeDraftToArg,
-} from "../lib/swipeGuardrails";
+import { getActiveAiProfile } from "../lib/aiModel";
+import { buildPresetSwipeDraft, evaluateGkdSwipeArg } from "../lib/swipeExpression";
+import { buildCoordinateEnv, resolveSwipeDraftToArg } from "../lib/swipeGuardrails";
 
 import { generateRegionSelectorCandidates } from "../lib/regionCandidates";
 
 
 
-import {
-  loadSnapshotNames,
-  snapshotOptionLabel,
-  type SnapshotNameMap,
-} from "../lib/snapshotNames";
-import { readMirroredPref } from "../lib/nativePrefs";
+import { snapshotOptionLabel } from "../lib/snapshotNames";
+
 
 import { validateAiCandidateAgainstSnapshot } from "../lib/selectorMatcher";
-import {
-  createAppRuleDraft,
-  selectFallbackCandidates,
-  } from "../lib/ruleDraft";
-import {
-  createEmptyTestSubscription,
-  type TestSubscriptionDraft,
-} from "../lib/testSubscription";
-import {
-  filterAiSessionsByMode,
-  type InlineRuleTestingState,
-  } from "../lib/inlineRuleTesting";
+import { createAppRuleDraft, selectFallbackCandidates } from "../lib/ruleDraft";
+import { filterAiSessionsByMode } from "../lib/inlineRuleTesting";
 
-import {
-  getCandidatePrimarySwipeArg,
-  } from "../lib/androidLite/candidates";
-import {
-  loadInlineTestingState,
-  loadSnapshotWorkspaceMemory,
-  saveInlineTestingState,
-  saveSnapshotWorkspaceMemory,
-  type SnapshotWorkspaceMemory,
-} from "../lib/androidLite/storage";
+import { getCandidatePrimarySwipeArg } from "../lib/androidLite/candidates";
+import { saveInlineTestingState, saveSnapshotWorkspaceMemory } from "../lib/androidLite/storage";
 
-import {
-  controlKeyForPick,
-  sessionMatchesCurrentAiContext,
-} from "../lib/androidLite/snapshot";
+import { controlKeyForPick, sessionMatchesCurrentAiContext } from "../lib/androidLite/snapshot";
 import { nodeLabel } from "../types/gkdSnapshot";
-import type {
-  DeviceSnapshotSummary,
-  NormalizedSnapshotNode,
-  NodePickResult,
-  ParsedGkdSnapshot,
-} from "../types/gkdSnapshot";
-import type { FlowRuleStep } from "../types/flowDraft";
-import type {
-  GkdSwipeArg,
-  PromptScenarioInfo,
-  RuleSettings,
-  SelectorCandidate,
-  SelectorValidation,
-  SwipeDraftConfig,
-} from "../types/ruleDraft";
+import type { NormalizedSnapshotNode, ParsedGkdSnapshot } from "../types/gkdSnapshot";
 
-import {
-  draftFromSwipeArg,
-  } from "./SwipeTrajectoryBar";
+import type { GkdSwipeArg, PromptScenarioInfo, SelectorValidation, SwipeDraftConfig } from "../types/ruleDraft";
+
+import { draftFromSwipeArg } from "./SwipeTrajectoryBar";
 
 
 
@@ -142,11 +62,6 @@ import {
 
 
 
-import type { ComposeStep } from "../types/ruleComposer";
-
-
-
-import { type SheetSelectHostHandle } from "./SheetSelectHost";
 
 
 
@@ -155,38 +70,23 @@ import { type SheetSelectHostHandle } from "./SheetSelectHost";
 
 
 
-import {
-  type AndroidAiConfigDialogHandle,
-} from "./AndroidAiConfigDialog";
-import {
-  closeAllAndroidOverlays,
-  dismissPopStateTransientPicker,
-  hasActiveAndroidOverlay,
-} from "./androidOverlayBack";
-
-import {
-  rulePrimarySelectorsForCheck,
-  type AiOperation,
-  type AiUiMessage,
-} from "./AndroidAiShared";
-
-import {
-  getResolvedAppearance,
-  subscribeAppearance,
-  type ResolvedAppearance,
-} from "../lib/appearance";
-import {
-  type Announcement,
-  fetchAnnouncement,
-  getStoredLastReadId,
-  hasUnreadAnnouncement,
-  shouldShowAnnouncement,
-} from "../lib/announcement";
 
 
-import type { LibraryTest } from "../types/subscriptionLibrary";
 
-import type { AndroidMainView, AndroidWorkspaceTab } from "./android/workspaceTypes";
+
+
+
+import { closeAllAndroidOverlays, dismissPopStateTransientPicker, hasActiveAndroidOverlay } from "./androidOverlayBack";
+
+import { rulePrimarySelectorsForCheck } from "./AndroidAiShared";
+
+import { getResolvedAppearance, subscribeAppearance } from "../lib/appearance";
+import { fetchAnnouncement, getStoredLastReadId, hasUnreadAnnouncement, shouldShowAnnouncement } from "../lib/announcement";
+
+
+
+
+import type { AndroidMainView } from "./android/workspaceTypes";
 import { CUSTOM_SCENARIO_OPTION_ID } from "../lib/androidLite/uiConstants";
 
 
@@ -196,6 +96,10 @@ import { resolvePromptScenarioInfo } from "./android/PromptPanel";
 
 
 
+import { useAndroidShellState } from "./android/useAndroidShellState";
+import { useAndroidConnectionState } from "./android/useAndroidConnectionState";
+import { useAndroidAiState } from "./android/useAndroidAiState";
+import { useAndroidWorkspaceState } from "./android/useAndroidWorkspaceState";
 import { createAndroidLiteActions } from "./android/createAndroidLiteActions";
 import { AndroidShellView } from "./AndroidShellView";
 
@@ -229,194 +133,72 @@ const BROWSER_PREVIEW = readBrowserPreviewOptions();
 const MAIN_TRANSIENT_MS = 2500;
 
 export function AndroidLiteApp() {
-  const [deviceUrl, setDeviceUrl] = useState(
-    () => BROWSER_PREVIEW.fixtureUrl
-      || readMirroredPref("gkd-rule-builder-device-url")
-      || "",
-  );
-  const [connectEditorOpen, setConnectEditorOpen] = useState(false);
-  const [connectError, setConnectError] = useState("");
-  const connectInputRef = useRef<HTMLInputElement | null>(null);
-  const [client, setClient] = useState<DeviceApiClient | null>(null);
-  const clientRef = useRef<DeviceApiClient | null>(null);
-  const connectionAttemptRef = useRef(0);
-  const previewAutoConnectRef = useRef(false);
-  const [view, setView] = useState<AndroidMainView>("home");
-  const viewRef = useRef<AndroidMainView>("home");
-  viewRef.current = view;
-  const mainScrollRef = useRef<HTMLElement | null>(null);
-  const mainViewScrollRef = useRef<Record<Exclude<AndroidMainView, "workspace">, number>>({
-    home: 0,
-    library: 0,
-    tests: 0,
-    settings: 0,
-  });
-  const [appearance, setAppearance] = useState<ResolvedAppearance>(() => getResolvedAppearance());
-  const [appearanceSheetOpen, setAppearanceSheetOpen] = useState(false);
-  const [sheetSelectOpen, setSheetSelectOpen] = useState(false);
-  const sheetSelectRef = useRef<SheetSelectHostHandle | null>(null);
-  const [candidateDrawerOpen, setCandidateDrawerOpen] = useState(false);
-  const [nodeTreeOpen, setNodeTreeOpen] = useState(false);
-  const [snapshotImportOpen, setSnapshotImportOpen] = useState(false);
-  const [localSnapshots, setLocalSnapshots] = useState<ParsedGkdSnapshot[]>([]);
-  const [localDeleteTarget, setLocalDeleteTarget] =
-    useState<ParsedGkdSnapshot | null>(null);
-  const [composePanel, setComposePanel] = useState<{
-    steps: ComposeStep[];
-    note: string;
-  } | null>(null);
-  const [libraryTests, setLibraryTests] = useState<LibraryTest[]>([]);
-  const libraryTestRef = useRef<LibraryTest | null>(null);
-  const [snapshots, setSnapshots] = useState<DeviceSnapshotSummary[]>([]);
-  const [selectedSnapshotId, setSelectedSnapshotId] = useState("");
-  const [selectedSnapshotIds, setSelectedSnapshotIds] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const [snapshot, setSnapshot] = useState<ParsedGkdSnapshot | null>(null);
-  const [pickResult, setPickResult] = useState<NodePickResult | null>(null);
-  const [ruleSettings, setRuleSettings] = useState<RuleSettings>(
-    DEFAULT_RULE_SETTINGS,
-  );
-  const [scenarioId, setScenarioId] = useState("splash");
-  const lastClickScenarioIdRef = useRef("splash");
-  const lastSwipeScenarioIdRef = useRef<string | null>(null);
-  const [aiSwipeDraftOverride, setAiSwipeDraftOverride] = useState<{
-    candidateId: string;
-    draft: SwipeDraftConfig;
-  } | null>(null);
-  const [swipeErrorFocusTick, setSwipeErrorFocusTick] = useState(0);
-  const [canvasPickIntent, setCanvasPickIntent] = useState<
-    "normal" | "repick" | "addFeature"
-  >("normal");
-  const [extraFeatureNodeIds, setExtraFeatureNodeIds] = useState<number[]>([]);
-  const [customScenarios, setCustomScenarios] = useState<CustomScenario[]>(
-    () => loadCustomScenarios(),
-  );
-  const [customScenarioName, setCustomScenarioName] = useState("");
-  const [customScenarioText, setCustomScenarioText] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [openingId, setOpeningId] = useState<number | null>(null);
-  const [exportingSnapshotId, setExportingSnapshotId] = useState<number | null>(null);
-  const [snapshotNames, setSnapshotNames] = useState<SnapshotNameMap>(loadSnapshotNames);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deletingSnapshots, setDeletingSnapshots] = useState(false);
-  const [redactSnapshot, setRedactSnapshot] = useState<ParsedGkdSnapshot | null>(null);
-  const [redactLoading, setRedactLoading] = useState(false);
-  const redactRequestSeqRef = useRef(0);
-  const [renamingSnapshotId, setRenamingSnapshotId] = useState<number | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
-  const [openingFlow, setOpeningFlow] = useState(false);
-  const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
-  const [copied, setCopied] = useState<
-    "scene" | "rule" | "draft" | "flowDraft" | "flowPrompt" | null
-  >(null);
-  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(
-    null,
-  );
-  const [candidateEdits, setCandidateEdits] = useState<Record<string, SelectorCandidate[]>>({});
-  const [editingCandidate, setEditingCandidate] = useState<{
-    context: string; candidate: SelectorCandidate;
-  } | null>(null);
-  const [editingPreview, setEditingPreview] = useState<SelectorCandidate | null>(null);
-  const [selectedAiCandidateId, setSelectedAiCandidateId] = useState<
-    string | null
-  >(null);
-  const [activeTab, setActiveTab] = useState<AndroidWorkspaceTab>("scene");
-  const [workspaceMode, setWorkspaceMode] = useState<"single" | "flow">("single");
-  const [flowName, setFlowName] = useState("多步骤规则");
-  const [flowDesc, setFlowDesc] = useState("");
-  const [flowSteps, setFlowSteps] = useState<FlowRuleStep[]>([]);
-  const [activeFlowStepId, setActiveFlowStepId] = useState<string | null>(null);
-  const [testSubscription, setTestSubscription] = useState<TestSubscriptionDraft>(
-    createEmptyTestSubscription,
-  );
-  const [inlineTesting, setInlineTesting] = useState<InlineRuleTestingState>(
-    loadInlineTestingState,
-  );
-  const inlineTestingRef = useRef(inlineTesting);
-  const [snapshotMemory, setSnapshotMemory] = useState<
-    Record<string, SnapshotWorkspaceMemory>
-  >(loadSnapshotWorkspaceMemory);
-  const [aiProfileStore, setAiProfileStore] =
-    useState<AiModelProfileStore>(loadAiProfileStore);
-  const [aiConfig, setAiConfig] = useState<AiModelConfig>(loadAiConfig);
-  const [aiConfigOpen, setAiConfigOpen] = useState(false);
-  const [aiModelPickerOpen, setAiModelPickerOpen] = useState(false);
-  const aiConfigDialogRef = useRef<AndroidAiConfigDialogHandle | null>(null);
-  const [aiConnectionStatus, setAiConnectionStatus] =
-    useState<AiConnectionStatus>(loadConnectionStatus);
-  const [aiCandidates, setAiCandidates] = useState<AiRuleCandidate[]>([]);
-  const [activeAiSessionId, setActiveAiSessionId] = useState<string | null>(
-    () => loadInlineTestingState().aiSessions[0]?.id ?? null,
-  );
-  const [aiPendingCount, setAiPendingCount] = useState(0);
-  const [aiOperation, setAiOperation] = useState<AiOperation>(null);
-  const [aiRequestStartedAt, setAiRequestStartedAt] = useState<number | null>(null);
-  const [aiElapsedSeconds, setAiElapsedSeconds] = useState(0);
-  const [aiMessage, setAiMessageState] = useState<AiUiMessage | null>(null);
-  const [externalAiMessage, setExternalAiMessage] = useState<string | null>(null);
-  const [externalAiStaticFailurePrompt, setExternalAiStaticFailurePrompt] = useState<string | null>(null);
-  const [aiPasteText, setAiPasteText] = useState("");
-  const [aiGeneratedMode, setAiGeneratedMode] = useState<"single" | "flow" | null>(
-    null,
-  );
-  const [externalAiCandidates, setExternalAiCandidates] = useState<
-    AiRuleCandidate[]
-  >([]);
-  const [externalAiMode, setExternalAiMode] = useState<"single" | "flow" | null>(
-    null,
-  );
-  const [externalAiSessionId, setExternalAiSessionId] = useState<string | null>(
-    null,
-  );
-  const [aiDebugLogs, setAiDebugLogs] = useState<string[]>([]);
-  const [aiSessionManagerOpen, setAiSessionManagerOpen] = useState(false);
-  const [logPageOpen, setLogPageOpen] = useState(false);
-  const [testPageOpen, setTestPageOpen] = useState(false);
-  const [inlineSyncError, setInlineSyncError] = useState<string | null>(null);
-  const [importingItemIds, setImportingItemIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const importingItemIdsRef = useRef<Set<string>>(new Set());
-  const loadingCountRef = useRef(0);
-  const aiRequestSeqRef = useRef(0);
+  const {
+    view, setView, viewRef, mainScrollRef, mainViewScrollRef,
+    appearance, setAppearance, appearanceSheetOpen, setAppearanceSheetOpen,
+    sheetSelectOpen, setSheetSelectOpen, sheetSelectRef,
+    candidateDrawerOpen, setCandidateDrawerOpen, nodeTreeOpen, setNodeTreeOpen,
+    snapshotImportOpen, setSnapshotImportOpen, localDeleteTarget, setLocalDeleteTarget,
+    deleteConfirmOpen, setDeleteConfirmOpen, deletingSnapshots, setDeletingSnapshots,
+    renamingSnapshotId, setRenamingSnapshotId, renameDraft, setRenameDraft,
+    capabilitiesOpen, setCapabilitiesOpen, copied, setCopied, activeTab, setActiveTab,
+    message, setMessage, loading, beginLoading, endLoading,
+    updatePanelOpen, setUpdatePanelOpen, announcement, setAnnouncement,
+    announcementModalOpen, setAnnouncementModalOpen, guideOpen, setGuideOpen,
+    hasUnreadAnnouncementDot, setHasUnreadAnnouncementDot,
+    userFeedback, setUserFeedback, feedbackSnapshotRequestRef, feedbackSnapshotUrlRef,
+    logPageOpen, setLogPageOpen, testPageOpen, setTestPageOpen,
+  } = useAndroidShellState();
 
-  function beginLoading(): void {
-    loadingCountRef.current += 1;
-    setLoading(true);
-  }
+  const {
+    deviceUrl, setDeviceUrl, connectEditorOpen, setConnectEditorOpen,
+    connectError, setConnectError, connectInputRef, client, setClient, clientRef,
+    connectionAttemptRef, previewAutoConnectRef, localSnapshots, setLocalSnapshots,
+    snapshots, setSnapshots, selectedSnapshotId, setSelectedSnapshotId,
+    selectedSnapshotIds, setSelectedSnapshotIds, snapshot, setSnapshot,
+    snapshotNames, setSnapshotNames, snapshotMemory, setSnapshotMemory,
+    redactSnapshot, setRedactSnapshot, redactLoading, setRedactLoading,
+    redactRequestSeqRef, openingId, setOpeningId, exportingSnapshotId,
+    setExportingSnapshotId, openingFlow, setOpeningFlow, flowPreparing,
+    setFlowPreparing, snapshotLoadSeqRef,
+  } = useAndroidConnectionState(BROWSER_PREVIEW);
 
-  function endLoading(): void {
-    loadingCountRef.current = Math.max(0, loadingCountRef.current - 1);
-    if (loadingCountRef.current === 0) {
-      setLoading(false);
-    }
-  }
-  const [updatePanelOpen, setUpdatePanelOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
-  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [hasUnreadAnnouncementDot, setHasUnreadAnnouncementDot] = useState(false);
-  const [userFeedback, setUserFeedback] = useState<{
-    snapshot: ParsedGkdSnapshot | null;
-    snapshotId: number | null;
-    snapshotLoading: boolean;
-    snapshotError: string;
-    ruleText: string;
-    errors: string;
-    page: string;
-  } | null>(null);
-  const feedbackSnapshotRequestRef = useRef(0);
-  const feedbackSnapshotUrlRef = useRef<string | null>(null);
-  const snapshotLoadSeqRef = useRef(0);
-  const [flowPreparing, setFlowPreparing] = useState(false);
+  const {
+    libraryTests, setLibraryTests, libraryTestRef, testSubscription, setTestSubscription,
+    inlineTesting, setInlineTesting, inlineTestingRef, aiProfileStore, setAiProfileStore,
+    aiConfig, setAiConfig, aiConfigOpen, setAiConfigOpen, aiModelPickerOpen,
+    setAiModelPickerOpen, aiConfigDialogRef, aiConnectionStatus, setAiConnectionStatus,
+    aiCandidates, setAiCandidates, activeAiSessionId, setActiveAiSessionId,
+    aiPendingCount, setAiPendingCount, aiOperation, setAiOperation, aiRequestStartedAt,
+    setAiRequestStartedAt, aiElapsedSeconds, setAiElapsedSeconds, aiMessage, setAiMessageState,
+    externalAiMessage, setExternalAiMessage, externalAiStaticFailurePrompt,
+    setExternalAiStaticFailurePrompt, aiPasteText, setAiPasteText, aiGeneratedMode,
+    setAiGeneratedMode, externalAiCandidates, setExternalAiCandidates, externalAiMode,
+    setExternalAiMode, externalAiSessionId, setExternalAiSessionId, aiDebugLogs,
+    setAiDebugLogs, aiSessionManagerOpen, setAiSessionManagerOpen, inlineSyncError,
+    setInlineSyncError, importingItemIds, setImportingItemIds, importingItemIdsRef,
+    aiRequestSeqRef,
+  } = useAndroidAiState();
+
+  const {
+    composePanel, setComposePanel, pickResult, setPickResult, ruleSettings, setRuleSettings,
+    scenarioId, setScenarioId, lastClickScenarioIdRef, lastSwipeScenarioIdRef,
+    aiSwipeDraftOverride, setAiSwipeDraftOverride, swipeErrorFocusTick,
+    setSwipeErrorFocusTick, canvasPickIntent, setCanvasPickIntent, extraFeatureNodeIds,
+    setExtraFeatureNodeIds, customScenarios, setCustomScenarios, customScenarioName,
+    setCustomScenarioName, customScenarioText, setCustomScenarioText, selectedCandidateId,
+    setSelectedCandidateId, candidateEdits, setCandidateEdits, editingCandidate,
+    setEditingCandidate, editingPreview, setEditingPreview, selectedAiCandidateId,
+    setSelectedAiCandidateId, workspaceMode, setWorkspaceMode, flowName, setFlowName,
+    flowDesc, setFlowDesc, flowSteps, setFlowSteps, activeFlowStepId, setActiveFlowStepId,
+    syncQueueRef,
+  } = useAndroidWorkspaceState();
+
   const pushedWorkspaceHistoryRef = useRef(false);
   const aiMessageTimerRef = useRef<number | null>(null);
   const mainMessageTimerRef = useRef<number | null>(null);
   const externalAiMessageTimerRef = useRef<number | null>(null);
   const prolongedMainRef = useRef(false);
-  const syncQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const activeFlowStep =
     flowSteps.find((step) => step.id === activeFlowStepId) ?? null;
   const effectiveRuleSettings =

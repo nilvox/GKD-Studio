@@ -1,5 +1,37 @@
 # 更新日志
 
+## v0.3.3 — 2026-12-23
+
+范围：v0.3.2 之后的剩余大文件拆分、状态 hooks 迁移与回归验证。本次不改变主要用户界面和 122 个动作契约。
+
+### 工程与架构
+
+- `createAiActions.ts` 从 1,834 行降至 21 行组合根，拆成 `createAiTestingActions`、`createAiConfigActions`、`createAiSessionActions`、`createAiCandidateActions`、`createAiRunActions` 五个模块，最大 452 行。
+- `createWorkspaceActions.ts` 从 1,605 行降至 19 行组合根，拆成 `createWorkspaceSnapshotActions`、`createWorkspaceCandidateActions`、`createWorkspaceSwipeActions`、`createWorkspaceFlowActions` 四个模块，最大 510 行。
+- `AndroidShellView.tsx` 从 1,642 行降至 494 行，拆出 `AndroidShellHomeView`、`AndroidShellWorkspaceView`、`AndroidShellOverlays` 三个视图组件；`AndroidShellViewProps` 抽到独立 `shellViewProps.ts`，消除组件间循环依赖。
+- `AndroidLiteApp.tsx` 从 1,432 行降至 1,214 行，状态迁移到 `useAndroidShellState`、`useAndroidConnectionState`、`useAndroidAiState`、`useAndroidWorkspaceState` 四个 hooks。
+- 跨模块动作调用统一经由组合后的动作契约对象分发；没有新增全局状态或隐式依赖。
+
+### 回归检查
+
+- 逐函数比对确认 45 个 AI 动作和 48 个 Workspace 动作的函数体与拆分前一致（仅将跨模块直接调用改为 `actions.*`）。
+- 逐行比对确认首页、工作区、弹层三个视图区块的 JSX 全部迁移，无遗漏行。
+- 选择器 AST、候选文本、动作组合和模块加载等原有测试全部通过。
+
+### 验证
+
+- TypeScript：通过。
+- Vitest：76 个测试文件、768 项全部通过。
+- 架构检查：171 个生产模块、717 条内部依赖，无循环依赖。
+- UI 静态护栏、Chromium 74 兼容检查、Vite 生产构建：通过。
+- Android Release 构建与 APK 签名校验：见对应发布记录。
+
+### 已知限制
+
+- 真机交互、Android WebView 运行时与实际更新流程尚未在本轮重新实测。
+- `aiModel.ts`、`CopyRulePanel.tsx` 等历史大文件不在本次拆分范围。
+
+
 ## v0.3.2 — 2026-12-23
 
 范围：v0.3.1 之后的工程质量加固、类型化分层、主组件拆分、选择器修复、密钥存储改进与文档同步。本次不改变主要用户界面。完整证据见 [0.3.2 工程审计报告](docs/audits/2026-12-23-0.3.2-engineering-audit.md)。
