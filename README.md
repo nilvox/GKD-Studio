@@ -8,7 +8,6 @@
 
 连接 GKD 服务读取界面快照，在画布或节点树中选择目标，离线生成候选选择器，编辑触发条件与动作，完成测试后导入 GKD。基础流程在手机本地运行，无需登录账号。
 
-[![Version](https://img.shields.io/badge/version-v0.3.1-4f6bff?style=flat-square)](https://github.com/nilvox/GKD-Studio/releases)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2023)-3ddc84?style=flat-square)](android/README.md)
 [![GKD](https://img.shields.io/badge/GKD-1.13%2B-00a6a6?style=flat-square)](https://github.com/gkd-kit/gkd)
 [![License](https://img.shields.io/badge/license-SATA--2.0-22a06b?style=flat-square)](LICENSE)
@@ -19,7 +18,6 @@
 </div>
 
 > 基于 GKD Rule Studio 上游开源项目独立维护，非上游官方版本。  
-> 当前版本：**v0.3.1** · versionCode：**30001** · 应用包名：`com.gkdstudio.rulestudio72`  
 > 支持平台：Android 7.0+（API 23） · 配套 GKD：1.13.0+（包名 `li.songe.gkd`）
 
 ---
@@ -89,6 +87,91 @@
 </table>
 
 > 截图展示的是本仓库当前 Android 版本的主要界面。界面实现以源码和实际构建产物为准。
+
+### 工作区与规则创作
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/06-candidate-workspace.jpg" width="260" alt="工作区候选：画布选点与候选列表" />
+      <br />
+      <strong>05 工作区候选</strong>
+      <br />
+      <sub>画布选点 · 命中节点 · 场景/候选/Prompt/AI 四个视图</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/07-candidate-detail.jpg" width="260" alt="候选详情：本地评分、风险等级与规则 JSON5" />
+      <br />
+      <strong>06 候选详情</strong>
+      <br />
+      <sub>本地评分 · 风险等级 · 收窄理由 · JSON5 规则预览</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/08-all-candidates.jpg" width="260" alt="全部规则候选：分类筛选与一键选用" />
+      <br />
+      <strong>07 全部规则候选</strong>
+      <br />
+      <sub>文本/资源 ID/写法变体分类 · 预览命中 · 选用候选</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/09-compose-rule.jpg" width="260" alt="组装并复制规则：规则组信息与套用场景" />
+      <br />
+      <strong>08 组装并复制规则</strong>
+      <br />
+      <sub>规则组信息 · 套用场景 · 动作与字段 · 复制完整规则</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/10-compose-advanced.jpg" width="260" alt="高级触发字段：activityIds、fastQuery 与 matchRoot" />
+      <br />
+      <strong>09 高级触发字段</strong>
+      <br />
+      <sub>activityIds · excludeActivityIds · fastQuery · matchRoot</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/11-global-group-scope.jpg" width="260" alt="全局规则组作用域：应用、桌面与系统应用匹配" />
+      <br />
+      <strong>10 全局规则组作用域</strong>
+      <br />
+      <sub>matchAnyApp · matchLauncher · matchSystemApp · apps</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/12-global-rule-scope.jpg" width="260" alt="全局规则级作用域：留空继承全局组" />
+      <br />
+      <strong>11 全局规则级作用域</strong>
+      <br />
+      <sub>留空继承全局组 · 规则级 apps 与匹配开关</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/05-capability-sheet.jpg" width="260" alt="GKD 支持能力速查：动作、文本匹配与属性运算符" />
+      <br />
+      <strong>12 支持能力速查</strong>
+      <br />
+      <sub>9 种动作 · 6 种文本匹配 · 14 个属性运算符</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/13-settings-capability.jpg" width="260" alt="设置入口中的 GKD 支持能力速查" />
+      <br />
+      <strong>13 设置入口速查</strong>
+      <br />
+      <sub>帮助与反馈 · GKD 支持能力速查入口</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/14-test-management.jpg" width="260" alt="测试管理：跟踪测试结果、导入与反馈" />
+      <br />
+      <strong>14 测试管理</strong>
+      <br />
+      <sub>测试中/已完成/可导入 · 标记有效/无效 · 导入与反馈</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
