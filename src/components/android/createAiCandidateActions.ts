@@ -1,3 +1,4 @@
+import { resolveSnapshotNodeById } from "../../lib/androidLite/snapshot";
 import { describeRulePreview } from "../../lib/authoringPreview";
 import { copyTextToClipboard } from "../../lib/clipboard";
 import { buildExternalFeedbackPrompt, collectCandidateSwipeSummaries, parseAiCandidates, type AiCandidateFeedback, type AiRuleCandidate } from "../../lib/aiModel";
@@ -5,7 +6,6 @@ import { collectAppDraftSwipeHardErrors } from "../../lib/swipeGuardrails";
 import { assessAiAutoRepairNeed, verifyAiCandidates, rerankAiCandidates, buildAiStaticFailurePrompt } from "../../lib/aiCandidateVerification";
 import { validateAiCandidateAgainstSnapshot } from "../../lib/selectorMatcher";
 import { addAiSession, appendAiSessionFeedback, setAiSessionCandidates, startAiCandidateTest, type InlineAiFeedbackHistoryEntry, type InlineAiFeedbackHistoryItem } from "../../lib/inlineRuleTesting";
-import type { NormalizedSnapshotNode, ParsedGkdSnapshot } from "../../types/gkdSnapshot";
 import { collectAiCandidateSelectors } from "../AndroidAiShared";
 import type { AiScope } from "./actionScopeTypes";
 import type { AndroidLiteActions, AiActions } from "./actionContracts";
@@ -142,15 +142,6 @@ async function importPastedAiResult(): Promise<void> {
     }
   }
 
-function resolveSnapshotNodeById(
-    targetSnapshot: ParsedGkdSnapshot,
-    nodeId: number | string | undefined,
-  ): NormalizedSnapshotNode | null {
-    if (nodeId === undefined || nodeId === "") return null;
-    const numericId = typeof nodeId === "number" ? nodeId : Number(nodeId);
-    if (!Number.isFinite(numericId)) return null;
-    return targetSnapshot.nodeById.get(numericId) ?? null;
-  }
 
 function verifyCandidateBeforeTestZone(
     candidate: AiRuleCandidate,

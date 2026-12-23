@@ -10,6 +10,7 @@ import {
 import type {
   NodePickResult,
   NodePoint,
+  NormalizedSnapshotNode,
   ParsedGkdSnapshot,
 } from "../../types/gkdSnapshot";
 import type { SelectorCandidate } from "../../types/ruleDraft";
@@ -109,4 +110,14 @@ export function isInlineItemImported(
       }),
     )
   );
+}
+
+export function resolveSnapshotNodeById(
+  targetSnapshot: ParsedGkdSnapshot,
+  nodeId: number | string | undefined,
+): NormalizedSnapshotNode | null {
+  if (nodeId === undefined || nodeId === "") return null;
+  const numericId = typeof nodeId === "number" ? nodeId : Number(nodeId);
+  if (!Number.isFinite(numericId)) return null;
+  return targetSnapshot.nodeById.get(numericId) ?? null;
 }
