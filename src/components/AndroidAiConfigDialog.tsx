@@ -6,16 +6,16 @@ import {
   useState,
 } from "react";
 import { ModalLayer } from "./ModalLayer";
+import { AndroidAiProfileList } from "./AndroidAiProfileList";
+import { AndroidAiModelPicker } from "./AndroidAiModelPicker";
+import { AndroidAiConfigToast } from "./AndroidAiConfigToast";
+import { AndroidAiConfigActions } from "./AndroidAiConfigActions";
+import { AndroidAiConfigHeader } from "./AndroidAiConfigHeader";
 import {
-  Check,
-  Copy,
   Eye,
   EyeOff,
-  KeyRound,
   ListChecks,
   RefreshCw,
-  Trash2,
-  X,
 } from "lucide-react";
 import {
   AI_PROTOCOL_OPTIONS,
@@ -26,8 +26,6 @@ import {
   type AiModelConfig,
   type AiModelProfile,
 } from "../lib/aiModel";
-import { copyTextToClipboard } from "../lib/clipboard";
-import { redactSecrets } from "../lib/secretRedaction";
 import { useSheetResize } from "./hooks/useSheetResize";
 import {
   DEFAULT_AI_AUTO_TUNE_FIELDS,
@@ -116,8 +114,6 @@ export const AndroidAiConfigDialog = forwardRef<
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [modelSearchQuery, setModelSearchQuery] = useState("");
   const [modelsLoading, setModelsLoading] = useState(false);
-  const [copiedMessage, setCopiedMessage] = useState(false);
-  const copiedMessageTimerRef = useRef<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<"baseURL" | "apiKey" | "model", string>>
   >({});
@@ -152,10 +148,6 @@ export const AndroidAiConfigDialog = forwardRef<
   useEffect(
     () => () => {
       onModelPickerOpenChangeRef.current?.(false);
-      if (copiedMessageTimerRef.current !== null) {
-        window.clearTimeout(copiedMessageTimerRef.current);
-        copiedMessageTimerRef.current = null;
-      }
     },
     [],
   );
@@ -303,55 +295,19 @@ export const AndroidAiConfigDialog = forwardRef<
     <ModalLayer>
     <div className="android-dialog-backdrop" role="presentation">
       <section aria-modal="true" className="android-dialog" role="dialog">
-        <div className="android-dialog-head">
-          <div>
-            <h2>模型配置</h2>
-          </div>
-          <button
-            aria-label="关闭"
-            className="android-icon-button"
-            type="button"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
-        <div className="android-ai-profile-list">
-          {profiles.map((profile) => (
-            <button
-              key={profile.id}
-              className={[
-                "android-ai-profile-chip",
-                profile.id === draft.id ? "android-ai-profile-active" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              type="button"
-              onClick={() => {
-                setDraft(profile);
-                setFieldErrors({});
-                onChangeDraft(profile.config);
-                onSelectProfile(profile.id);
-              }}
-            >
-              <strong>{profile.name}</strong>
-              <span>{profile.config.model}</span>
-            </button>
-          ))}
-          <button
-            className={[
-              "android-ai-profile-chip",
-              draftIsNewProfile ? "android-ai-profile-active" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            type="button"
-            onClick={createNewProfile}
-          >
-            <strong>新配置</strong>
-            <span>添加</span>
-          </button>
-        </div>
+        <AndroidAiConfigHeader onClose={onClose} />
+        <AndroidAiProfileList
+          profiles={profiles}
+          draftId={draft.id}
+          draftIsNewProfile={draftIsNewProfile}
+          onSelectProfile={(profile) => {
+            setDraft(profile);
+            setFieldErrors({});
+            onChangeDraft(profile.config);
+            onSelectProfile(profile.id);
+          }}
+          onCreateNewProfile={createNewProfile}
+        />
         <div className="android-ai-config-form">
           <label>
             <span>名称</span>
@@ -587,177 +543,46 @@ export const AndroidAiConfigDialog = forwardRef<
             <span>支持多模态</span>
           </label>
         </div>
-        <div className="android-action-row">
-          <button
-            className="android-button android-button-primary"
-            type="button"
-            onClick={() => {
-              if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
-              if (!validateExtraBodyParams()) return;
-              onSaveProfile(draft);
-            }}
-          >
-            <KeyRound size={16} />
-            保存
-          </button>
-          <button
-            className="android-button"
-            disabled={loading}
-            type="button"
-            onClick={() => {
-              if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
-              if (!validateExtraBodyParams()) return;
-              onTestConfig(draft.config);
-            }}
-          >
-            {loading ? <RefreshCw className="spin" size={16} /> : <RefreshCw size={16} />}
-            测试连接
-          </button>
-          <button
-            className="android-button"
-            disabled={profiles.length <= 1}
-            type="button"
-            onClick={() => onDeleteProfile(draft.id)}
-          >
-            <Trash2 size={16} />
-            删除当前
-          </button>
-          <button className="android-button" type="button" onClick={clearCurrentDraft}>
-            <Trash2 size={16} />
-            清空当前
-          </button>
-        </div>
+        <AndroidAiConfigActions
+          loading={loading}
+          canDelete={profiles.length > 1}
+          onSave={() => {
+            if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
+            if (!validateExtraBodyParams()) return;
+            onSaveProfile(draft);
+          }}
+          onTest={() => {
+            if (!validateRequiredFields(["baseURL", "apiKey", "model"])) return;
+            if (!validateExtraBodyParams()) return;
+            onTestConfig(draft.config);
+          }}
+          onDelete={() => onDeleteProfile(draft.id)}
+          onClear={clearCurrentDraft}
+        />
       </section>
-      {modelPickerVisible && (() => {
-        const keyword = modelSearchQuery.trim().toLowerCase();
-        const filteredModels = keyword
-          ? modelOptions.filter((m) => m.toLowerCase().includes(keyword))
-          : modelOptions;
-        return (
-          <div
-            className="sheet-select-backdrop is-open"
-            role="presentation"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setModelPickerOpen(false);
-            }}
-          >
-            <section
-              ref={modelPickerSheet.panelRef}
-              style={modelPickerSheet.panelStyle}
-              aria-labelledby="model-picker-sheet-title"
-              aria-modal="true"
-              className="sheet-select-sheet is-open"
-              role="dialog"
-            >
-              <div
-                className="sheet-select-handle sheet-resize-handle"
-                {...modelPickerSheet.handleProps}
-              />
-              <div className="sheet-select-head">
-                <h2 id="model-picker-sheet-title">
-                  选择模型（{filteredModels.length}/{modelOptions.length}）
-                </h2>
-                <button
-                  aria-label="关闭模型列表"
-                  className="android-icon-button sheet-select-close"
-                  type="button"
-                  onClick={() => setModelPickerOpen(false)}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              <div className="android-model-picker-search">
-                <input
-                  aria-label="筛选模型"
-                  className="android-input"
-                  placeholder="输入关键词筛选，如 deepseek / flash"
-                  value={modelSearchQuery}
-                  onChange={(event) => setModelSearchQuery(event.target.value)}
-                />
-              </div>
-              <div className="sheet-select-list" role="listbox">
-                {filteredModels.length > 0 ? (
-                  filteredModels.map((model) => {
-                    const selected = draft.config.model === model;
-                    return (
-                      <button
-                        key={model}
-                        aria-selected={selected}
-                        className={[
-                          "sheet-select-option",
-                          selected ? "is-selected" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                        role="option"
-                        type="button"
-                        onClick={() => {
-                          updateDraftConfig({ model });
-                          setModelPickerOpen(false);
-                        }}
-                      >
-                        <span className="sheet-select-indicator" aria-hidden="true">
-                          {selected ? <Check size={14} strokeWidth={2.6} /> : null}
-                        </span>
-                        <span className="sheet-select-label">{model}</span>
-                        {selected && <span className="sheet-select-current">当前</span>}
-                      </button>
-                    );
-                  })
-                ) : (
-                  <p className="android-muted" style={{ padding: "12px 4px" }}>
-                    没有匹配「{modelSearchQuery}」的模型
-                  </p>
-                )}
-              </div>
-            </section>
-          </div>
-        );
-      })()}
+      {modelPickerVisible && (
+        <AndroidAiModelPicker
+          modelOptions={modelOptions}
+          selectedModel={draft.config.model}
+          searchQuery={modelSearchQuery}
+          sheet={modelPickerSheet}
+          onSearchQueryChange={setModelSearchQuery}
+          onSelect={(model) => {
+            updateDraftConfig({ model });
+            setModelPickerOpen(false);
+          }}
+          onClose={() => setModelPickerOpen(false)}
+        />
+      )}
       {message && (
-        <div
-          aria-live="polite"
-          className="android-message android-main-toast android-ai-config-toast"
-          role="status"
-        >
-          <span className="android-main-toast-body">{message.text}</span>
-          {message.isError && (
-            <button
-              aria-label="复制详细报错"
-              className="android-main-toast-close"
-              title="复制脱敏后的详细报错"
-              type="button"
-              onClick={() => {
-                void copyTextToClipboard(
-                  redactSecrets(message.text, {
-                    secrets: [
-                      draft.config.apiKey,
-                      ...profiles.map((profile) => profile.config.apiKey),
-                    ],
-                  }),
-                );
-                setCopiedMessage(true);
-                if (copiedMessageTimerRef.current !== null) {
-                  window.clearTimeout(copiedMessageTimerRef.current);
-                }
-                copiedMessageTimerRef.current = window.setTimeout(() => {
-                  copiedMessageTimerRef.current = null;
-                  setCopiedMessage(false);
-                }, 1500);
-              }}
-            >
-              {copiedMessage ? <Check size={14} /> : <Copy size={14} />}
-            </button>
-          )}
-          <button
-            aria-label="关闭模型配置提示"
-            className="android-main-toast-close"
-            type="button"
-            onClick={onDismissMessage}
-          >
-            <X size={15} />
-          </button>
-        </div>
+        <AndroidAiConfigToast
+          message={message}
+          secrets={[
+            draft.config.apiKey,
+            ...profiles.map((profile) => profile.config.apiKey),
+          ]}
+          onDismiss={onDismissMessage}
+        />
       )}
     </div>
     </ModalLayer>

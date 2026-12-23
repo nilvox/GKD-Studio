@@ -1,12 +1,16 @@
 /** Split from ScreenshotCanvas.tsx — behavior preserved; public API is re-exported by ./ScreenshotCanvas. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { MouseEvent, PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { computeMagnifierStageCenter, computeRelativeDragLocalPoint, type DragLocalPoint } from "../lib/dragMagnifier";
 import type { NodePoint } from "../types/gkdSnapshot";
 import { DragStartState, ImageBox, MagnifierState, ScreenshotCanvasProps, ScreenshotSwipeOverlay, SwipeGeometry, SwipeHandleDragState } from "./screenshotCanvasTypes";
-import { NodeRect, buildSwipeGeometry, getContainedImageBox, getDragStartLocalPoint, localPointToSnapshotPoint, swipePointsToGeometry, toClampedSnapshotPointFromClient, toLocalImagePointFromClient, toSnapshotPointFromClient } from "./screenshotCanvasGeometry";
+import { NodeRect, buildSwipeGeometry, getContainedImageBox, getDragStartLocalPoint, localPointToSnapshotPoint, swipePointsToGeometry, toClampedSnapshotPointFromClient, toLocalImagePointFromClient } from "./screenshotCanvasGeometry";
 import { Magnifier, buildMagnifierOverlayNodes, effectiveValidation } from "./screenshotMagnifier";
 import { SwipeOverlay } from "./screenshotSwipeOverlay";
+import { useScreenshotGlobalListeners } from "./useScreenshotGlobalListeners";
+import { useScreenshotImageBox } from "./useScreenshotImageBox";
+import { useScreenshotPointerHandlers } from "./useScreenshotPointerHandlers";
+import { clearTimerRef, scheduleHideMagnifierTimer, startIdleTimer } from "./screenshotTimerUtils";
 
 export function ScreenshotCanvas({
   snapshot,
@@ -107,99 +111,33 @@ export function ScreenshotCanvas({
     }
   }, [magnifierForceReady]);
 
-  useLayoutEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
-    savedMagnifierLocalRef.current = null;
-    clearHideMagnifierTimer();
+  useScreenshotImageBox(
+    snapshot.screenshotUrl,
+    imgRef,
+    savedMagnifierLocalRef,
+    clearHideMagnifierTimer,
+    setImageBox,
+  );
 
-    const updateImageBox = () => setImageBox(getContainedImageBox(img));
-    updateImageBox();
+  useScreenshotGlobalListeners({
+    swipeDragRef,
+    moveSwipeHandleToClient,
+    releaseDragCapture,
+    commitDragCapture,
+    releaseSwipeHandleDrag,
+    clearIdleTimer,
+    clearSwipeWatchdogTimer,
+  });
 
-    const observer = new ResizeObserver(updateImageBox);
-    observer.observe(img);
-    window.addEventListener("resize", updateImageBox);
-
-    return () => {
-      clearHideMagnifierTimer();
-      observer.disconnect();
-      window.removeEventListener("resize", updateImageBox);
-    };
-  }, [snapshot.screenshotUrl]);
-
-  useEffect(() => {
-    const release = () => releaseDragCapture(true);
-    const commit = () => commitDragCapture();
-    const releaseSwipeCommit = () => releaseSwipeHandleDrag(true);
-    const releaseSwipeDiscard = () => releaseSwipeHandleDrag(false);
-    const moveSwipe = (event: globalThis.PointerEvent) => {
-      const drag = swipeDragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      event.preventDefault();
-      moveSwipeHandleToClient(event.clientX, event.clientY);
-    };
-    window.addEventListener("pointermove", moveSwipe);
-    window.addEventListener("pointerup", commit);
-    window.addEventListener("pointerup", releaseSwipeCommit);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("pointercancel", releaseSwipeDiscard);
-    window.addEventListener("touchend", commit);
-    window.addEventListener("touchend", releaseSwipeCommit);
-    window.addEventListener("touchcancel", release);
-    window.addEventListener("touchcancel", releaseSwipeDiscard);
-    window.addEventListener("blur", release);
-    window.addEventListener("blur", releaseSwipeDiscard);
-    document.addEventListener("visibilitychange", release);
-    document.addEventListener("visibilitychange", releaseSwipeDiscard);
-    return () => {
-      clearIdleTimer();
-      clearSwipeWatchdogTimer();
-      releaseSwipeHandleDrag(false);
-      releaseDragCapture(true);
-      window.removeEventListener("pointermove", moveSwipe);
-      window.removeEventListener("pointerup", commit);
-      window.removeEventListener("pointerup", releaseSwipeCommit);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("pointercancel", releaseSwipeDiscard);
-      window.removeEventListener("touchend", commit);
-      window.removeEventListener("touchend", releaseSwipeCommit);
-      window.removeEventListener("touchcancel", release);
-      window.removeEventListener("touchcancel", releaseSwipeDiscard);
-      window.removeEventListener("blur", release);
-      window.removeEventListener("blur", releaseSwipeDiscard);
-      document.removeEventListener("visibilitychange", release);
-      document.removeEventListener("visibilitychange", releaseSwipeDiscard);
-    };
-  }, []);
-
-  function handleClick(event: MouseEvent<HTMLDivElement>): void {
-    if (interactionMode === "dragMagnifier") return;
-    const img = imgRef.current;
-    if (!img) return;
-
-    const box = getContainedImageBox(img);
-    setImageBox(box);
-
-    const point = toSnapshotPointFromClient(
-      event.clientX,
-      event.clientY,
-      event.currentTarget,
-      box,
-      snapshot,
-    );
-    if (!point) return;
-
-    onPointSelected(point);
-  }
-
-  function handleMouseMove(event: MouseEvent<HTMLDivElement>): void {
-    if (interactionMode === "dragMagnifier") return;
-    const img = imgRef.current;
-    if (!img) return;
-
-    const box = imageBox ?? getContainedImageBox(img);
-    updateMagnifierFromClient(event.clientX, event.clientY, event.currentTarget, box);
-  }
+  const { handleClick, handleMouseMove } = useScreenshotPointerHandlers({
+    interactionMode,
+    imgRef,
+    imageBox,
+    setImageBox,
+    snapshot,
+    onPointSelected,
+    updateMagnifierFromClient,
+  });
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
     if (interactionMode !== "dragMagnifier") return;
@@ -366,11 +304,7 @@ export function ScreenshotCanvas({
     startIdleCooldown();
   }
 
-  function clearSwipeWatchdogTimer(): void {
-    if (swipeWatchdogTimerRef.current === null) return;
-    window.clearTimeout(swipeWatchdogTimerRef.current);
-    swipeWatchdogTimerRef.current = null;
-  }
+  function clearSwipeWatchdogTimer(): void { clearTimerRef(swipeWatchdogTimerRef); }
 
   function releaseSwipeHandleDrag(commit = true): void {
     const drag = swipeDragRef.current;
@@ -483,39 +417,15 @@ export function ScreenshotCanvas({
     releaseSwipeHandleDrag(false);
   }
 
-  function clearDragWatchdogTimer(): void {
-    if (dragWatchdogTimerRef.current === null) return;
-    window.clearTimeout(dragWatchdogTimerRef.current);
-    dragWatchdogTimerRef.current = null;
-  }
+  function clearDragWatchdogTimer(): void { clearTimerRef(dragWatchdogTimerRef); }
 
-  function clearHideMagnifierTimer(): void {
-    if (hideMagnifierTimerRef.current === null) return;
-    window.clearTimeout(hideMagnifierTimerRef.current);
-    hideMagnifierTimerRef.current = null;
-  }
+  function clearHideMagnifierTimer(): void { clearTimerRef(hideMagnifierTimerRef); }
 
-  function scheduleHideMagnifier(): void {
-    clearHideMagnifierTimer();
-    hideMagnifierTimerRef.current = window.setTimeout(() => {
-      setMagnifier(null);
-      hideMagnifierTimerRef.current = null;
-    }, 2000);
-  }
+  function scheduleHideMagnifier(): void { scheduleHideMagnifierTimer(hideMagnifierTimerRef, setMagnifier); }
 
-  function clearIdleTimer(): void {
-    if (idleTimerRef.current === null) return;
-    window.clearTimeout(idleTimerRef.current);
-    idleTimerRef.current = null;
-  }
+  function clearIdleTimer(): void { clearTimerRef(idleTimerRef); }
 
-  function startIdleCooldown(): void {
-    clearIdleTimer();
-    idleTimerRef.current = window.setTimeout(() => {
-      nextTouchIsScrollRef.current = true;
-      idleTimerRef.current = null;
-    }, 2000);
-  }
+  function startIdleCooldown(): void { startIdleTimer(idleTimerRef, nextTouchIsScrollRef); }
 
   function updateMagnifierFromClient(
     clientX: number,
