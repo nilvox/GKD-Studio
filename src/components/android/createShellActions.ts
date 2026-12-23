@@ -1,4 +1,5 @@
 import type { ShellScope } from "./actionScopeTypes";
+import { createShellMessageActions } from "./createShellMessageActions";
 import type { AndroidLiteActions, ShellActions } from "./actionContracts";
 /**
  * 安卓版主壳，负责首页和工作区的状态编排与组合。
@@ -34,12 +35,7 @@ import type { AndroidLiteActions, ShellActions } from "./actionContracts";
 
 
 
-import { redactSecrets } from "../../lib/secretRedaction";
-
-import {
-  collectConfiguredSecrets,
-  getDebugEntries,
-} from "../../lib/debugLog";
+import { getDebugEntries } from "../../lib/debugLog";
 
 
 
@@ -211,127 +207,10 @@ export function createShellActions(
   scope: ShellScope,
   actions: AndroidLiteActions,
 ): ShellActions {
-  const { MAIN_TRANSIENT_MS, activeRuleDraft, aiConfig, aiConfigDialogRef, aiConfigOpen, aiMessageTimerRef, aiProfileStore, aiSessionManagerOpen, announcement, announcementModalOpen, appearanceSheetOpen, candidateDrawerOpen, capabilitiesOpen, changeMainView, client, clientRef, composePanel, deleteConfirmOpen, deletingSnapshots, externalAiMessageTimerRef, feedbackSnapshotRequestRef, feedbackSnapshotUrlRef, flowPreview, guideOpen, localDeleteTarget, logPageOpen, mainMessageTimerRef, nodeTreeOpen, prolongedMainRef, pushedWorkspaceHistoryRef, redactLoading, redactRequestSeqRef, redactSnapshot, selectedSnapshotIds, selectedSnapshotList, setAiConfig, setAiConfigOpen, setAiDebugLogs, setAiMessageState, setAiModelPickerOpen, setAiSessionManagerOpen, setAnnouncement, setAnnouncementModalOpen, setAppearanceSheetOpen, setCandidateDrawerOpen, setCapabilitiesOpen, setComposePanel, setCopied, setDeleteConfirmOpen, setDeletingSnapshots, setExternalAiMessage, setGuideOpen, setLocalDeleteTarget, setLogPageOpen, setMessage, setNodeTreeOpen, setRedactLoading, setRedactSnapshot, setSelectedSnapshotIds, setSnapshotImportOpen, setSnapshotNames, setTestPageOpen, setUpdatePanelOpen, setUserFeedback, sheetSelectRef, snapshot, snapshotImportOpen, snapshotNames, snapshots, testPageOpen, updatePanelOpen, userFeedback, view, workspaceMode } = scope;
+  const { activeRuleDraft, aiConfigDialogRef, aiConfigOpen, aiSessionManagerOpen, announcement, announcementModalOpen, appearanceSheetOpen, candidateDrawerOpen, capabilitiesOpen, changeMainView, client, clientRef, composePanel, deleteConfirmOpen, deletingSnapshots, feedbackSnapshotRequestRef, feedbackSnapshotUrlRef, flowPreview, guideOpen, localDeleteTarget, logPageOpen, nodeTreeOpen, pushedWorkspaceHistoryRef, redactLoading, redactRequestSeqRef, redactSnapshot, selectedSnapshotIds, selectedSnapshotList, setAiConfig, setAiConfigOpen, setAiModelPickerOpen, setAiSessionManagerOpen, setAnnouncement, setAnnouncementModalOpen, setAppearanceSheetOpen, setCandidateDrawerOpen, setCapabilitiesOpen, setComposePanel, setDeleteConfirmOpen, setDeletingSnapshots, setGuideOpen, setLocalDeleteTarget, setLogPageOpen, setMessage, setNodeTreeOpen, setRedactLoading, setRedactSnapshot, setSelectedSnapshotIds, setSnapshotImportOpen, setSnapshotNames, setTestPageOpen, setUpdatePanelOpen, setUserFeedback, sheetSelectRef, snapshot, snapshotImportOpen, snapshotNames, snapshots, testPageOpen, updatePanelOpen, userFeedback, view, workspaceMode } = scope;
 
-function collectAiLogSecrets(extraSecrets?: readonly string[]): string[] {
-    const values = [
-      ...collectConfiguredSecrets(),
-      aiConfig.apiKey,
-      ...aiProfileStore.profiles.map((profile) => profile.config.apiKey),
-      ...(extraSecrets ?? []),
-    ];
-    return values
-      .map((value) => (typeof value === "string" ? value.trim() : ""))
-      .filter((value) => value.length >= 4);
-  }
+  const { collectAiLogSecrets, appendAiDebugLog, clearTransientAiMessage, clearTransientMainMessage, clearTransientExternalAiMessage, setPersistentExternalAiMessage, clearAllTransientMessages, showMainTransient, prolongMainMessage, dismissMainMessage, clearAiMessage, setAiErrorMessage, setAiNoticeMessage, showAiTransient, showExternalAiTransient, markCopied } = createShellMessageActions(scope);
 
-  function appendAiDebugLog(
-    line: string,
-    extraSecrets?: readonly string[],
-  ): void {
-    const time = new Date().toLocaleTimeString("zh-CN", { hour12: false });
-    const secrets = collectAiLogSecrets(extraSecrets);
-    setAiDebugLogs((current) => [
-      ...current.slice(-79),
-      `[${time}] ${redactSecrets(line, { secrets })}`,
-    ]);
-  }
-
-  function clearTransientAiMessage(): void {
-    if (aiMessageTimerRef.current === null) return;
-    window.clearTimeout(aiMessageTimerRef.current);
-    aiMessageTimerRef.current = null;
-  }
-
-  function clearTransientMainMessage(): void {
-    if (mainMessageTimerRef.current === null) return;
-    window.clearTimeout(mainMessageTimerRef.current);
-    mainMessageTimerRef.current = null;
-  }
-
-  function clearTransientExternalAiMessage(): void {
-    if (externalAiMessageTimerRef.current === null) return;
-    window.clearTimeout(externalAiMessageTimerRef.current);
-    externalAiMessageTimerRef.current = null;
-  }
-
-  function setPersistentExternalAiMessage(text: string | null): void {
-    clearTransientExternalAiMessage();
-    setExternalAiMessage(text);
-  }
-
-  function clearAllTransientMessages(): void {
-    clearTransientAiMessage();
-    clearTransientMainMessage();
-    clearTransientExternalAiMessage();
-  }
-
-  function showMainTransient(text: string): void {
-    clearTransientMainMessage();
-    prolongedMainRef.current = false;
-    setMessage(text);
-    mainMessageTimerRef.current = window.setTimeout(() => {
-      mainMessageTimerRef.current = null;
-      setMessage(null);
-    }, MAIN_TRANSIENT_MS);
-  }
-
-  function prolongMainMessage(): void {
-    if (mainMessageTimerRef.current === null) return;
-    if (prolongedMainRef.current) return;
-    prolongedMainRef.current = true;
-    window.clearTimeout(mainMessageTimerRef.current);
-    mainMessageTimerRef.current = window.setTimeout(() => {
-      mainMessageTimerRef.current = null;
-      setMessage(null);
-    }, MAIN_TRANSIENT_MS);
-  }
-
-  function dismissMainMessage(): void {
-    clearTransientMainMessage();
-    prolongedMainRef.current = false;
-    setMessage(null);
-  }
-
-  function clearAiMessage(): void {
-    clearTransientAiMessage();
-    setAiMessageState(null);
-  }
-
-  function setAiErrorMessage(text: string): void {
-    clearTransientAiMessage();
-    setAiMessageState({ text, isError: true });
-  }
-
-  function setAiNoticeMessage(text: string): void {
-    clearTransientAiMessage();
-    setAiMessageState({ text, isError: false });
-  }
-
-  function showAiTransient(text: string): void {
-    clearTransientAiMessage();
-    setAiMessageState({ text, isError: false });
-    aiMessageTimerRef.current = window.setTimeout(() => {
-      aiMessageTimerRef.current = null;
-      setAiMessageState(null);
-    }, MAIN_TRANSIENT_MS);
-  }
-
-  function showExternalAiTransient(text: string): void {
-    clearTransientExternalAiMessage();
-    setExternalAiMessage(text);
-    externalAiMessageTimerRef.current = window.setTimeout(() => {
-      externalAiMessageTimerRef.current = null;
-      setExternalAiMessage(null);
-    }, MAIN_TRANSIENT_MS);
-  }
-
-  function markCopied(
-    kind: "scene" | "rule" | "draft" | "flowDraft" | "flowPrompt",
-  ) {
-    setCopied(kind);
-    window.setTimeout(() => setCopied(null), 1300);
-  }
 
   function navigateMainTab(
     nextTab: "home" | "library" | "tests" | "settings",
