@@ -1,11 +1,11 @@
 {
-  "id": "ann-20261223-gkdstudio-032",
+  "id": "ann-20261223-gkdstudio-033",
   "enabled": true,
-  "title": "GKD 规则工作室 v0.3.2 已发布",
-  "content": "GKD 规则工作室 v0.3.2 已发布。\n\n【工程与架构】\n• 主组件 AndroidLiteApp.tsx 从 7,384 行降至 1,432 行；拆出 9 个独立面板、AndroidShellView 与 3 个 actions 工厂。\n• 122 个处理动作建立强类型契约，动作边界中的 Record<string, any> 与 any Props 清零。\n• 作用域拆为 WorkspaceScope / AiScope / ShellScope；ShellView Props 从 247 个合并至 162 个。\n• 架构护栏新增动作边界禁止 any 检查；当前 154 个生产模块、628 条内部依赖、无循环依赖。\n\n【缺陷与健壮性】\n• 修复选择器解析器 `$=` 被误识别为标识符尾部的问题（text$=\"x\"）。\n• 选择器 AST 测试扩充至 8 项，新增候选文本纯函数回归测试与模块加载冒烟测试。\n• AI 配置和 API Key 在 Android 原生桥可用时优先写入 SharedPreferences，不再镜像到 WebView localStorage；调试日志同步走原生优先读取。\n\n【文档与验证】\n• 更新 README、CHANGELOG、架构与审计文档，记录完整改动范围、修复项和验证结果。\n• TypeScript、76 个测试文件/768 项测试、架构检查、UI 静态护栏、Chromium 74 检查、Vite 与 Android Release 构建全部通过。\n• 真机交互与更新流程尚未实测。\n\n完整逐项清单：https://github.com/nilvox/GKD-Studio/blob/v0.3.2/CHANGELOG.md",
+  "title": "GKD 规则工作室 v0.3.3 已发布",
+  "content": "GKD 规则工作室 v0.3.3 已发布。\n\n【工程与架构】\n• createAiActions.ts 从 1,834 行拆成 5 个 AI 动作模块，组合根 21 行。\n• createWorkspaceActions.ts 从 1,605 行拆成 4 个 Workspace 动作模块，组合根 19 行。\n• AndroidShellView.tsx 从 1,642 行拆成首页、工作区、弹层三个视图组件与独立 Props 模块。\n• AndroidLiteApp.tsx 状态迁移到 Shell、Connection、AI、Workspace 四个 hooks。\n• 122 个动作契约与现有界面行为保持不变。\n\n【验证】\n• TypeScript、76 个测试文件/768 项测试、架构检查、UI 静态护栏、Chromium 74 兼容、Vite 与 Android Release 构建通过。\n• 架构检查：171 个生产模块、717 条内部依赖、无循环依赖。\n• 真机交互和更新流程尚未实测。\n\n完整逐项清单：https://github.com/nilvox/GKD-Studio/blob/v0.3.3/CHANGELOG.md",
   "type": "update",
   "forced": false,
   "actionUrl": "https://github.com/nilvox/GKD-Studio",
   "actionText": "打开项目主页",
-  "updatedAt": "2026-12-23 19:05:00"
+  "updatedAt": "2026-12-23 20:10:00"
 }

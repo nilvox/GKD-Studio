@@ -363,7 +363,7 @@ v0.3.1 重点补齐了规则创作链路的编辑能力：
 2. 按 GKD 的引导完成无障碍、悬浮窗等基础授权并启用服务。
 3. 下载并安装本软件：
    - [最新 Release](https://github.com/nilvox/GKD-Studio/releases)
-   - 当前版本 APK 文件名：`GKD-Studio-0.3.2.apk`
+   - 当前版本 APK 文件名：`GKD-Studio-0.3.3.apk`
    - 若从其他签名来源安装过同名 App，先备份规则，再处理签名差异。
 4. 打开 **GKD 规则工作室**，进入快照首页。
 
@@ -866,8 +866,8 @@ site/               静态展示与下载页面
 当前发布版本：
 
 ```text
-v0.3.2
-GKD-Studio-0.3.2.apk
+v0.3.3
+GKD-Studio-0.3.3.apk
 update.json
 ```
 
@@ -875,7 +875,17 @@ update.json
 
 ## 版本记录
 
-### v0.3.2（当前 README 对应版本）
+### v0.3.3（当前 README 对应版本）
+
+范围：v0.3.2 之后的剩余大文件拆分与状态域 hooks 迁移。完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.3 模块化审计报告](docs/audits/2026-12-23-0.3.3-modularization.md)。
+
+- **AI 动作拆分**：`createAiActions.ts` 从 1,834 行降至 21 行组合根，拆成 Testing / Config / Session / Candidate / Run 五个动作模块，最大 452 行。
+- **Workspace 动作拆分**：`createWorkspaceActions.ts` 从 1,605 行降至 19 行组合根，拆成 Snapshot / Candidate / Swipe / Flow 四个动作模块，最大 510 行。
+- **Shell 视图拆分**：`AndroidShellView.tsx` 从 1,642 行降至 494 行，拆成 Home / Workspace / Overlays 三个视图组件与独立 Props 模块；各组件只声明自己使用的 Props 子集。
+- **状态域 hooks**：`AndroidLiteApp.tsx` 从 1,432 行降至 1,214 行，状态迁入 Shell / Connection / AI / Workspace 四个独立 hooks。
+- **验证**：TypeScript、76 个测试文件/768 项 Vitest、架构检查（171 个生产模块、717 条内部依赖、无循环依赖）、UI 静态护栏、Chromium 74 兼容检查、Vite 构建、Android Release 构建与 APK 签名校验通过。
+
+### v0.3.2
 
 范围：v0.3.1 之后的工程质量加固、类型化分层、主组件拆分、选择器修复、密钥存储改进与文档同步。本次不改变主要用户界面，完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.2 工程审计报告](docs/audits/2026-12-23-0.3.2-engineering-audit.md)。
 
