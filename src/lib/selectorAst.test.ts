@@ -77,3 +77,66 @@ describe("GKD selector AST", () => {
     }
   });
 });
+
+describe("GKD selector AST hardening", () => {
+  it("round-trips all comparison operators and nested logical conditions", () => {
+    const source = 'TextView[id!="a"][text^="b"][text$="c"][text*="d"][text!^="e"][text!$="f"][text!*="g"][text~="h"][text!~="i"][text="j" && (desc="k" || clickable=true)]';
+    const parsed = parseGkdSelectorAst(source);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const serialized = serializeGkdSelectorAst(parsed.ast);
+    expect(serialized).toContain('id != "a"');
+    expect(serialized).toContain('text !~= "i"');
+    expect(serialized).toContain('&&');
+    expect(serialized).toContain('||');
+    expect(validateGkdSelectorSyntax(serialized)).toBeNull();
+    const again = parseGkdSelectorAst(serialized);
+    expect(again.ok).toBe(true);
+    if (again.ok) expect(serializeGkdSelectorAst(again.ast)).toBe(serialized);
+  });
+
+  it("round-trips arithmetic, calls, relation ranges and negation", () => {
+    const sources = [
+      "TextView[width>100]",
+      'TextView[parent.getChild(0).text="x"]',
+      "A + B > C << D -> E",
+      "!(A + B)",
+      "A +(1,3,5) B",
+      'Button[text="确定"] +(3n+10) TextView[getPrev(1).id="close"]',
+    ];
+    for (const source of sources) {
+      const parsed = parseGkdSelectorAst(source);
+      expect(parsed.ok, source).toBe(true);
+      if (!parsed.ok) continue;
+      const serialized = serializeGkdSelectorAst(parsed.ast);
+      expect(validateGkdSelectorSyntax(serialized), serialized).toBeNull();
+      const again = parseGkdSelectorAst(serialized);
+      expect(again.ok, serialized).toBe(true);
+    }
+  });
+
+  it("parses and serializes standalone value expressions with precedence", () => {
+    for (const source of ["text", "0", "123", '"a\\"b"', "getChild(0)", "parent.getChild(0).text"]) {
+      const value = parseGkdValueExpressionOrRaw(source);
+      expect(value.kind, source).not.toBe("raw");
+      expect(serializeGkdValueExpr(value)).not.toBe("");
+    }
+  });
+
+  it("rejects malformed condition and relation syntax without inventing a node", () => {
+    for (const source of [
+      "TextView[text==\"x\"]",
+      "TextView[text=\"x\"",
+      "TextView[text=\"x\"] >",
+      "A +",
+      "(A + B",
+      "A ||",
+      "!!A",
+      "]",
+      "TextView[]",
+      "TextView[text=\"a\"] garbage",
+    ]) {
+      expect(parseGkdSelectorAst(source).ok, source).toBe(false);
+    }
+  });
+});

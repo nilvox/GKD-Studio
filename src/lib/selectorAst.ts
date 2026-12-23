@@ -145,6 +145,10 @@ class Scanner {
     }
     this.pos += 1;
     while (!this.eof() && isIdentifierPart(this.peek())) this.pos += 1;
+    // `$=` is a comparison operator, not the tail of an identifier: text$="x".
+    if (this.pos > start && this.source[this.pos - 1] === "$" && this.source[this.pos] === "=") {
+      this.pos -= 1;
+    }
     return this.source.slice(start, this.pos);
   }
 

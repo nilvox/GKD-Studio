@@ -152,6 +152,26 @@ for (const [file, targets] of graph) {
   }
 }
 
+// 动作适配层与主壳的类型边界：禁止 any 字典重新绕过 ActionRegistry / Shell Props 契约。
+const typedActionBoundaryFiles = [
+  "src/components/AndroidLiteApp.tsx",
+  "src/components/AndroidShellView.tsx",
+  "src/components/android/actionScopeTypes.ts",
+  "src/components/android/actionContracts.ts",
+  "src/components/android/createAndroidLiteActions.ts",
+  "src/components/android/createWorkspaceActions.ts",
+  "src/components/android/createAiActions.ts",
+  "src/components/android/createShellActions.ts",
+];
+for (const file of typedActionBoundaryFiles) {
+  const full = path.join(root, file);
+  if (!fs.existsSync(full)) continue;
+  const text = fs.readFileSync(full, "utf8");
+  if (/\bRecord\s*<\s*string\s*,\s*any\s*>/.test(text) || /:\s*any\b/.test(text) || /\bas\s+any\b/.test(text)) {
+    violations.push(`${file} 使用了 any 类型，破坏了动作接口契约`);
+  }
+}
+
 // Tarjan 强连通分量：生产模块之间只报告真正的环，不把正常的 DAG 误报成环。
 let nextIndex = 0;
 const indices = new Map();

@@ -8,7 +8,7 @@
  */
 
 import { redactSecretValue, redactSecrets } from "./secretRedaction";
-import { readMirroredPref } from "./nativePrefs";
+import { readSecretPref } from "./nativePrefs";
 
 export type DebugLogCategory =
   | "snapshot"
@@ -52,7 +52,7 @@ function readApiKeyCandidate(value: unknown, acc: string[]): void {
 export function collectConfiguredSecrets(): string[] {
   const secrets: string[] = [];
   try {
-    const rawConfig = readMirroredPref(AI_CONFIG_STORAGE_KEY);
+    const rawConfig = readSecretPref(AI_CONFIG_STORAGE_KEY);
     if (rawConfig) {
       const parsed = JSON.parse(rawConfig) as { apiKey?: unknown } | null;
       readApiKeyCandidate(parsed?.apiKey, secrets);
@@ -62,7 +62,7 @@ export function collectConfiguredSecrets(): string[] {
   }
 
   try {
-    const rawProfiles = readMirroredPref(AI_PROFILES_STORAGE_KEY);
+    const rawProfiles = readSecretPref(AI_PROFILES_STORAGE_KEY);
     if (rawProfiles) {
       const parsed = JSON.parse(rawProfiles) as {
         profiles?: Array<{ config?: { apiKey?: unknown } }>;

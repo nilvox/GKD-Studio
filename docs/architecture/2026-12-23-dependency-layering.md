@@ -16,7 +16,7 @@
 - 新增 `src/lib/blobBytes.ts`：Chromium 74 可用的 Blob/File 读取适配；
 - 新增 `PositionEditor.tsx`、`GlobalScopeFields.tsx`、`FullSelectorEditor.tsx`，把新增 UI 从 `CopyRulePanel` 主容器拆出；
 - 细分层方向保持单向：`components -> lib/types/data`，未新增 `lib -> components` 或跨层反向引用。
-- 校验结果：`node scripts/check-architecture.mjs` 通过（136 生产模块/459 条依赖、无架构违规、无循环依赖）；生产源码 136 个模块。
+- 校验结果：`node scripts/check-architecture.mjs` 通过（154 个生产模块/628 条依赖、无架构违规、无循环依赖）；生产源码 154 个模块。
 
 ## 依赖约束
 

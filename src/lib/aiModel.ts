@@ -36,9 +36,9 @@ import {
   getAiRuleOutputExample,
 } from "./aiRuleContract";
 import {
-  readMirroredPref,
-  removeMirroredPref,
-  writeMirroredPref,
+  readSecretPref,
+  removeSecretPref,
+  writeSecretPref,
 } from "./nativePrefs";
 import { redactSecrets } from "./secretRedaction";
 
@@ -489,7 +489,7 @@ export function loadAiConfig(): AiModelConfig {
   const active = getActiveAiProfile(store);
   if (active) return active.config;
 
-  const raw = readMirroredPref(CONFIG_STORAGE_KEY);
+  const raw = readSecretPref(CONFIG_STORAGE_KEY);
   if (!raw) return DEFAULT_CONFIG;
   try {
     return normalizeAiConfig(JSON.parse(raw) as Partial<AiModelConfig>);
@@ -500,17 +500,17 @@ export function loadAiConfig(): AiModelConfig {
 
 export function saveAiConfig(config: AiModelConfig): void {
   const normalized = normalizeAiConfig(config);
-  writeMirroredPref(CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+  writeSecretPref(CONFIG_STORAGE_KEY, JSON.stringify(normalized));
   saveAiProfileStore(upsertAiProfile(loadAiProfileStore(), createAiProfile(normalized)));
 }
 
 export function clearAiConfig(): void {
-  removeMirroredPref(CONFIG_STORAGE_KEY);
-  removeMirroredPref(PROFILE_STORAGE_KEY);
+  removeSecretPref(CONFIG_STORAGE_KEY);
+  removeSecretPref(PROFILE_STORAGE_KEY);
 }
 
 export function loadAiProfileStore(): AiModelProfileStore {
-  const raw = readMirroredPref(PROFILE_STORAGE_KEY);
+  const raw = readSecretPref(PROFILE_STORAGE_KEY);
   if (raw) {
     try {
       return normalizeAiProfileStore(JSON.parse(raw) as Partial<AiModelProfileStore>);
@@ -519,7 +519,7 @@ export function loadAiProfileStore(): AiModelProfileStore {
     }
   }
 
-  const legacyRaw = readMirroredPref(CONFIG_STORAGE_KEY);
+  const legacyRaw = readSecretPref(CONFIG_STORAGE_KEY);
   if (!legacyRaw) {
     const profile = createAiProfile(DEFAULT_CONFIG);
     return { activeId: profile.id, profiles: [profile] };
@@ -536,10 +536,10 @@ export function loadAiProfileStore(): AiModelProfileStore {
 
 export function saveAiProfileStore(store: AiModelProfileStore): void {
   const normalized = normalizeAiProfileStore(store);
-  writeMirroredPref(PROFILE_STORAGE_KEY, JSON.stringify(normalized));
+  writeSecretPref(PROFILE_STORAGE_KEY, JSON.stringify(normalized));
   const active = getActiveAiProfile(normalized);
   if (active) {
-    writeMirroredPref(CONFIG_STORAGE_KEY, JSON.stringify(active.config));
+    writeSecretPref(CONFIG_STORAGE_KEY, JSON.stringify(active.config));
   }
 }
 

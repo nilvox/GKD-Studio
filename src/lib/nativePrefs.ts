@@ -13,8 +13,6 @@
  */
 
 export const MIRRORED_APP_PREF_KEYS = [
-  "gkd-rule-studio-ai-config",
-  "gkd-rule-studio-ai-profiles",
   "gkd-rule-builder-device-url",
   "gkd-rule-studio-snapshot-names",
   "gkd-rule-studio-custom-scenarios",
@@ -72,6 +70,48 @@ function deleteNativePref(key: string): void {
     bridge.removeNativeUiPref(key);
   } catch {
     // 原生不可用时静默降级。
+  }
+}
+
+
+// AI 配置与多配置包含 API Key：原生桥可用时只保存在 SharedPreferences，
+// 不再镜像进 WebView localStorage；浏览器预览没有原生桥时才退化到 localStorage。
+export function readSecretPref(key: string): string | null {
+  const nativeVal = readNativePref(key);
+  if (nativeVal !== null) return nativeVal;
+  const store = safeLocalStorage();
+  if (!store) return null;
+  try {
+    return store.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeSecretPref(key: string, value: string): void {
+  const nativeOk = writeNativePref(key, value);
+  const store = safeLocalStorage();
+  if (nativeOk) {
+    if (store) {
+      try {
+        store.removeItem(key);
+      } catch {
+        // 原生已保存，清理旧镜像失败不影响配置。
+      }
+    }
+    return;
+  }
+  if (store) store.setItem(key, value);
+}
+
+export function removeSecretPref(key: string): void {
+  deleteNativePref(key);
+  const store = safeLocalStorage();
+  if (!store) return;
+  try {
+    store.removeItem(key);
+  } catch {
+    // 忽略受限存储异常。
   }
 }
 

@@ -1,11 +1,11 @@
 {
-  "id": "ann-20261223-gkdstudio-031",
+  "id": "ann-20261223-gkdstudio-032",
   "enabled": true,
-  "title": "GKD 规则工作室 v0.3.1 已发布",
-  "content": "GKD 规则工作室 v0.3.1 已发布。\n\n【新增与能力补齐】\n• 统一校验增强：应用规则组、全局规则组、订阅草稿共用校验入口，补齐重复 key、preKeys 存在性、自引用与循环检查。\n• 点击坐标画布：新增 PositionEditor，支持坐标、百分比与选择器组合编辑。\n• 全局规则作用域：新增 GlobalScopeFields，支持 apps、matchAnyApp、matchLauncher、matchSystemApp、disableIfAppGroupMatch。\n• 完整选择器编辑：新增 selectorAst 与 FullSelectorEditor，支持空白祖先简写、关系与属性表达式可视化编辑。\n• 分层解耦：抽取 activityIds、rulePrimarySelectors、selectorAst、gkdGlobalScope、composePanelText、blobBytes 等纯模块；AiRuleCandidate/AiMode 迁入 types；useSheetResize 迁入 components/hooks；架构护栏新增 lib 禁止 React/ReactDOM 与 7 条领域边界规则（136 模块/459 依赖，无循环依赖）。\n\n【缺陷修复 F1–F28】\n• 生命周期与异步：补全返回处理依赖；快照加载代次防旧响应覆盖；导入 busy 关闭与异步取消；释放截图 Blob URL；反馈面板断连清理；AI 复制定时器清理；错误页日志仅在 componentDidCatch 写入。\n• 数据与兼容：Blob/File 读取加入 FileReader 回退适配 Chromium 74；快照 ZIP 限制 1500 条目/32MiB 单文件/160MiB 总量/16MiB JSON；网络超时合并与 POST 禁止自动重发；更新清单强制 https 与 64 位 sha256 校验；外部链接弹窗拦截回退。\n• 规则正确性：preKeys 重排映射与循环校验；订阅 scopeKeys 边界与重复 key 检查；boolean notEq 输出布尔表达式；NullNode/nullAttr 统计排除；activityIds 前缀匹配；fallback 独立执行字段保留；选择器 AST 支持空白祖先简写；帮助上下文深度/文本/节点上限。\n• 交互与稳定性：剪贴板多级回退；截图解码 15 秒超时；反馈字段长度与草稿存储预算；AI 候选上限 8、返修轮数上限 3 并暴露错误；倒计时 eq→contains 显式确认；轨迹失败保留草稿与单步撤销；抽屉把手可聚焦与键盘调整；截图选点幂等提交；日志单调序号；正则回退整串匹配；原生/本地存储镜像一致；公告字段校验与监听清理；诊断采集扫描预算与统一字节裁剪。\n\n【UI 细节优化】\n• 按钮、图标按钮、导入按钮、输入框、选择器、文本域、分段控件与主题预设卡补充统一禁用态。\n• 输入框底色改用 --gkd-surface-2，聚焦外环改用 --gkd-primary。\n• 次级按钮边框改用 --gkd-border-strong；明暗分段激活项阴影改用 --gkd-shadow-card。\n\n【验证】\nTypeScript、Vitest 74 文件/757 项、verify-adaptation.sh、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 构建、Android Release 构建与 APK v1/v2 签名校验通过。真机交互尚未验证；D5 AndroidLiteApp 巨型组件拆分保留为后续结构性技术债。\n\n完整逐项清单：https://github.com/nilvox/GKD-Studio/blob/v0.3.1/CHANGELOG.md",
+  "title": "GKD 规则工作室 v0.3.2 已发布",
+  "content": "GKD 规则工作室 v0.3.2 已发布。\n\n【工程与架构】\n• 主组件 AndroidLiteApp.tsx 从 7,384 行降至 1,432 行；拆出 9 个独立面板、AndroidShellView 与 3 个 actions 工厂。\n• 122 个处理动作建立强类型契约，动作边界中的 Record<string, any> 与 any Props 清零。\n• 作用域拆为 WorkspaceScope / AiScope / ShellScope；ShellView Props 从 247 个合并至 162 个。\n• 架构护栏新增动作边界禁止 any 检查；当前 154 个生产模块、628 条内部依赖、无循环依赖。\n\n【缺陷与健壮性】\n• 修复选择器解析器 `$=` 被误识别为标识符尾部的问题（text$=\"x\"）。\n• 选择器 AST 测试扩充至 8 项，新增候选文本纯函数回归测试与模块加载冒烟测试。\n• AI 配置和 API Key 在 Android 原生桥可用时优先写入 SharedPreferences，不再镜像到 WebView localStorage；调试日志同步走原生优先读取。\n\n【文档与验证】\n• 更新 README、CHANGELOG、架构与审计文档，记录完整改动范围、修复项和验证结果。\n• TypeScript、76 个测试文件/768 项测试、架构检查、UI 静态护栏、Chromium 74 检查、Vite 与 Android Release 构建全部通过。\n• 真机交互与更新流程尚未实测。\n\n完整逐项清单：https://github.com/nilvox/GKD-Studio/blob/v0.3.2/CHANGELOG.md",
   "type": "update",
   "forced": false,
   "actionUrl": "https://github.com/nilvox/GKD-Studio",
   "actionText": "打开项目主页",
-  "updatedAt": "2026-12-23 13:02:50"
+  "updatedAt": "2026-12-23 19:05:00"
 }

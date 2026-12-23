@@ -363,7 +363,7 @@ v0.3.1 重点补齐了规则创作链路的编辑能力：
 2. 按 GKD 的引导完成无障碍、悬浮窗等基础授权并启用服务。
 3. 下载并安装本软件：
    - [最新 Release](https://github.com/nilvox/GKD-Studio/releases)
-   - 当前版本 APK 文件名：`GKD-Studio-0.3.1.apk`
+   - 当前版本 APK 文件名：`GKD-Studio-0.3.2.apk`
    - 若从其他签名来源安装过同名 App，先备份规则，再处理签名差异。
 4. 打开 **GKD 规则工作室**，进入快照首页。
 
@@ -866,8 +866,8 @@ site/               静态展示与下载页面
 当前发布版本：
 
 ```text
-v0.3.1
-GKD-Studio-0.3.1.apk
+v0.3.2
+GKD-Studio-0.3.2.apk
 update.json
 ```
 
@@ -875,7 +875,21 @@ update.json
 
 ## 版本记录
 
-### v0.3.1（当前 README 对应版本）
+### v0.3.2（当前 README 对应版本）
+
+范围：v0.3.1 之后的工程质量加固、类型化分层、主组件拆分、选择器修复、密钥存储改进与文档同步。本次不改变主要用户界面，完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.2 工程审计报告](docs/audits/2026-12-23-0.3.2-engineering-audit.md)。
+
+- **主组件拆分**：`AndroidLiteApp.tsx` 从 7,384 行降至 1,432 行；抽出 9 个独立面板、`AndroidShellView` 与 3 个 action 工厂。
+- **类型化动作边界**：122 个动作建立明确契约，动作边界中的 `Record<string, any>` 与 `any` Props 清零；`ShellView` Props 从 247 个合并至 162 个，86 个动作合并为单一类型化 `actions`。
+- **作用域解耦**：`ActionScope` 拆为 `WorkspaceScope`、`AiScope`、`ShellScope`；动作工厂不再接收无类型字典。
+- **缺陷修复**：修复选择器解析器中 `text$="x"` 的 `$=` 运算符被误识别为标识符尾部的问题。
+- **测试加固**：选择器 AST 测试扩充至 8 项；新增候选文本纯函数测试、动作完整组合测试与主壳模块加载冒烟测试。
+- **密钥存储**：Android 原生桥可用时 AI 配置与 API Key 优先写入 SharedPreferences，不再镜像到 WebView `localStorage`；调试日志同步使用原生优先读取。
+- **架构护栏**：动作边界禁止 `any` 纳入检查；当前 154 个生产模块、628 条内部依赖，无循环依赖。
+- **文档同步**：README、CHANGELOG、架构文档新增 0.3.2 的改动范围、验证结果与已知限制。
+- **验证**：TypeScript、76 个测试文件/768 项 Vitest、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 生产构建、Android Release 构建与 APK v1/v2 签名校验通过。
+
+### v0.3.1
 
 范围：v0.3.0 以来的能力补齐、分层解耦、审计修复与 UI 细节优化。完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.1 审计修复记录](docs/audits/2026-12-23-0.3.1-remediation.md)。
 

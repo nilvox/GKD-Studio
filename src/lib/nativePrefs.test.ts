@@ -4,8 +4,11 @@ import {
   MIRRORED_APP_PREF_KEYS,
   hydrateMirroredPrefs,
   readMirroredPref,
+  readSecretPref,
   removeMirroredPref,
+  removeSecretPref,
   writeMirroredPref,
+  writeSecretPref,
 } from "./nativePrefs";
 
 function createMemoryStorage(): Storage {
@@ -163,4 +166,14 @@ describe("nativePrefs", () => {
     expect(readMirroredPref("gkd-rule-studio-custom-scenarios")).toBe("[]");
     expect(() => saveCustomScenarios([])).not.toThrow();
   });
+  it("keeps AI secrets in native storage and out of WebView localStorage", () => {
+    writeSecretPref("gkd-rule-studio-ai-config", '{"apiKey":"secret-key"}');
+    expect(nativeStore.get("gkd-rule-studio-ai-config")).toBe('{"apiKey":"secret-key"}');
+    expect(localStorage.getItem("gkd-rule-studio-ai-config")).toBeNull();
+    expect(readSecretPref("gkd-rule-studio-ai-config")).toBe('{"apiKey":"secret-key"}');
+    removeSecretPref("gkd-rule-studio-ai-config");
+    expect(nativeStore.has("gkd-rule-studio-ai-config")).toBe(false);
+    expect(readSecretPref("gkd-rule-studio-ai-config")).toBeNull();
+  });
+
 });

@@ -45,7 +45,7 @@ src/App.tsx ──┴─> src/components ──> src/lib ──> src/data ──
 
 ### 4. 把纯逻辑从 Android 主壳中取出
 
-`components/AndroidLiteApp.tsx` 从 8159 行降到 7305 行，新增独立模块：
+`components/AndroidLiteApp.tsx` 本阶段从 8159 行降到 7305 行；0.3.1 继续拆分为 1432 行，新增独立模块：
 
 - `lib/androidLite/candidates.ts`：候选构建、滑动参数比较、场景切换后的候选重算
 - `lib/androidLite/swipe.ts`：`GkdSwipeArg -> ComposeSwipeInput` 反解
@@ -79,15 +79,15 @@ pnpm run check:architecture
 
 | 项目 | 重构前 | 重构后 |
 | --- | --- | --- |
-| 生产模块 | 110 | 124 |
-| 源码文件（含测试） | 176 | 191 |
-| `AndroidLiteApp.tsx` | 8159 行 | 7305 行 |
-| 静态内部依赖 | 约 386 条（旧脚本统计） | 429 条（含新增模块） |
+| 生产模块 | 110 | 154 |
+| 源码文件（含测试） | 176 | 230 |
+| `AndroidLiteApp.tsx` | 8159 行 | 1432 行 |
+| 静态内部依赖 | 约 386 条（旧脚本统计） | 628 条（含新增模块） |
 | 循环依赖 | 1 组（`aiModel` / `authoringFeedback`） | 0 |
 | 分层违规 | 2 处（`types -> data`、`data -> lib`） | 0 |
 
 ## 后续拆分建议
 
-- `CandidateSummary`、`AndroidFlowEditor`、`AndroidPromptPanel`、`AndroidScenePanel` 仍在主壳文件内，可按面板继续拆分
-- `lib/aiModel.ts` 仍同时包含 profile 存储、请求和解析，可继续拆为 `aiClient`、`aiProfileStore`、`aiParser`
+- 0.3.1 已将 `CandidateSummary`、`AndroidFlowEditor`、`AndroidPromptPanel`、`AndroidScenePanel` 拆出主壳。
+- `lib/aiModel.ts` 仍同时包含 profile 存储、请求和解析，可继续拆为 `aiClient`、`aiProfileStore`、`aiParser`。
 - `lib` 目前混合了领域算法与基础设施（设备、浏览器、存储），后续可在不改导入路径的前提下引入 `domain` / `application` / `infrastructure` 子目录

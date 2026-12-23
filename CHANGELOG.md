@@ -1,5 +1,37 @@
 # 更新日志
 
+## v0.3.2 — 2026-12-23
+
+范围：v0.3.1 之后的工程质量加固、类型化分层、主组件拆分、选择器修复、密钥存储改进与文档同步。本次不改变主要用户界面。完整证据见 [0.3.2 工程审计报告](docs/audits/2026-12-23-0.3.2-engineering-audit.md)。
+
+### 架构与分层
+
+- `AndroidLiteApp.tsx` 从 7,384 行降至 1,432 行；拆出 `WorkspaceTabs`、`FlowWorkspace`、`ScenePanel`、`AiSessionManagerPage`、`PromptPanel`、`SnapshotChooser`、`FlowEditor`、`CandidateSummary` 等独立面板。
+- 122 个处理动作迁入 `createWorkspaceActions`、`createAiActions`、`createShellActions` 三个工厂，并通过 `AndroidLiteActions` 契约组合。
+- 新增 `actionContracts.ts`，定义 122 个动作的明确类型；动作工厂、聚合器和主组件不再使用 `Record<string, any>`。
+- `ActionScope` 拆分为 `WorkspaceScope`、`AiScope`、`ShellScope`；动作边界中的 `any` 清零。
+- `AndroidShellViewProps` 从 247 个字段收敛为 162 个，88 个 `any` Props 清零，86 个动作 Props 合并为单一类型化 `actions`。
+- 架构护栏新增动作边界禁止 `any` 检查；当前 154 个生产模块、628 条内部依赖，无循环依赖。
+
+### 缺陷修复与健壮性
+
+- 修复选择器解析器中 `$=` 被误当作标识符尾部的问题，例如 `text$="x"` 现在能正确解析。
+- 选择器 AST 测试由 4 项扩充至 8 项，覆盖比较运算符、嵌套逻辑、关系范围、调用表达式、非法输入和序列化往返。
+- 新增候选文本纯函数回归测试、动作完整组合测试与主壳模块加载冒烟测试。
+- AI 配置与 API Key 在 Android 原生桥可用时优先写入 SharedPreferences，不再镜像到 WebView `localStorage`；浏览器预览保留无原生桥时的 `localStorage` 路径。
+- 调试日志密钥读取同步改为原生优先路径，避免从 WebView 本地存储读取密钥。
+
+### 文档与验证
+
+- README 增加 0.3.2 当前版本说明、APK 文件名与版本记录；历史 0.3.1 的验证数字修正为当时的 136 模块/459 依赖。
+- 新增架构分层与工程审计文档，记录模块边界、修复项、验证结果和剩余技术债。
+- 验证通过：TypeScript、76 个测试文件/768 项 Vitest、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 生产构建、Android Release 构建与 APK v1/v2 签名校验。
+
+### 已知限制
+
+- 动作工厂与 `AndroidShellView` 仍为千行级模块；主组件状态尚未按业务域拆成独立 hooks，后续继续按计划迁移。
+- 真机交互、Android WebView 运行时与实际更新流程尚未实测。
+
 ## v0.3.1 — 2026-12-23
 
 范围：自 v0.3.0 以来的能力补齐、分层解耦、审计修复与 UI 细节优化。完整证据见 [0.3.1 审计修复记录](docs/audits/2026-12-23-0.3.1-remediation.md) 与 [全项目审计](docs/audits/2026-12-23-full-project-audit.md)。
