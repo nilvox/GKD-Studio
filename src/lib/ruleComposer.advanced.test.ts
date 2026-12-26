@@ -70,8 +70,8 @@ describe("rule composer official control fields", () => {
         order: 3,
         priorityTime: 3000,
         priorityActionMaximum: 2,
-        actionCdKey: 11,
-        actionMaximumKey: 12,
+        actionCdKey: 1,
+        actionMaximumKey: 1,
         anyMatches: ['[text="取消"]', '[text="关闭"]'],
         excludeSnapshotUrls: ["https://i.gkd.li/i/1"],
         versionCode: { include: [10, 11], exclude: [9], minimum: 8, maximum: 20 },
@@ -83,8 +83,8 @@ describe("rule composer official control fields", () => {
         order: 2,
         priorityTime: 2000,
         priorityActionMaximum: 1,
-        actionCdKey: 7,
-        actionMaximumKey: 8,
+        actionCdKey: 1,
+        actionMaximumKey: 1,
         excludeSnapshotUrls: ["https://i.gkd.li/i/2"],
         versionCode: { minimum: 5 },
         versionName: { pattern: "^1\\." },
@@ -99,8 +99,8 @@ describe("rule composer official control fields", () => {
     expect(group.order).toBe(2);
     expect(group.priorityTime).toBe(2000);
     expect(group.priorityActionMaximum).toBe(1);
-    expect(group.actionCdKey).toBe(7);
-    expect(group.actionMaximumKey).toBe(8);
+    expect(group.actionCdKey).toBe(1);
+    expect(group.actionMaximumKey).toBe(1);
     expect(group.versionCode).toEqual({ minimum: 5 });
     expect(group.versionName).toEqual({ pattern: "^1\\." });
     expect(group.ignoreGlobalGroupMatch).toBe(true);
@@ -110,8 +110,8 @@ describe("rule composer official control fields", () => {
     expect(rule.order).toBe(3);
     expect(rule.priorityTime).toBe(3000);
     expect(rule.priorityActionMaximum).toBe(2);
-    expect(rule.actionCdKey).toBe(11);
-    expect(rule.actionMaximumKey).toBe(12);
+    expect(rule.actionCdKey).toBe(1);
+    expect(rule.actionMaximumKey).toBe(1);
     expect(rule.anyMatches).toEqual(['[text="取消"]', '[text="关闭"]']);
     expect(rule.versionCode).toEqual({
       include: [10, 11],
@@ -185,7 +185,7 @@ describe("rule composer official control fields", () => {
       action: "click",
       matchAnyApp: true,
       matchLauncher: true,
-      apps: [{ id: "com.demo", enable: true }],
+      apps: [{ id: "com.demo" }],
     });
     expect(validateGlobalRuleGroup(result.globalGroup, {
       strict: true,

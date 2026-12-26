@@ -160,6 +160,17 @@ public class BridgeHttpHelperTest {
     }
 
     @Test
+    public void readStreamRejectsResponseOverLimit() throws Exception {
+        byte[] oversized = new byte[BridgeHttpHelper.MAX_RESPONSE_BYTES + 1];
+        try {
+            BridgeHttpHelper.readStream(new ByteArrayInputStream(oversized));
+            fail("expected IOException");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("上限"));
+        }
+    }
+
+    @Test
     public void gatesWebViewCallbacksOnBridgeAndHostLifecycle() {
         assertTrue(BridgeHttpHelper.canDeliverWebViewCallback(false, true, false, false));
         assertFalse(BridgeHttpHelper.canDeliverWebViewCallback(true, true, false, false));

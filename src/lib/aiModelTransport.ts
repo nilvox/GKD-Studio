@@ -28,8 +28,10 @@ export function isTransientNetworkError(cause: unknown): boolean {
   ) {
     return true;
   }
-  // HTTP 5xx 服务器临时错误也重试
-  return /^HTTP\s+5\d\d/.test(message) || /(^|\D)(500|502|503|504)(\D|$)/.test(lower);
+  // 仅匹配明确的 HTTP 5xx 语义，避免“返回 500 字”这类普通文本触发重试。
+  return /^(?:HTTP\s+|模型请求失败\s+)5\d\d\b/i.test(message)
+    || /\bHTTP(?:\/\d(?:\.\d)?)?\s+5\d\d\b/i.test(message)
+    || /\b(?:status|statusCode|httpStatus)\s*[:=]?\s*5\d\d\b/i.test(message);
 }
 
 export function sleep(ms: number): Promise<void> {

@@ -102,9 +102,11 @@ export function composeRuleGroupDraft(input: ComposeInput): ComposeResult {
   successfulEntries.forEach((entry, order) => {
     const rule = entry.built.rule;
     // 只有一条动作时省略 rule key：组 key 已经能唯一定位，GKD 的 rule key 是可选字段。
-    // 多条动作时仍写 key 1..N，供 preKeys 顺序引用。
+    // 但 actionCdKey / actionMaximumKey 要引用真实存在的规则 key，此时必须保留 key。
     if (successfulEntries.length === 1) {
-      delete (rule as Partial<RuleDraft>).key;
+      const sharesKey = rule.actionCdKey !== undefined || rule.actionMaximumKey !== undefined ||
+        group.actionCdKey !== undefined || group.actionMaximumKey !== undefined;
+      if (!sharesKey) delete (rule as Partial<RuleDraft>).key;
       delete rule.preKeys;
       return;
     }

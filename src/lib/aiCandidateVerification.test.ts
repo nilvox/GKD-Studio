@@ -684,18 +684,17 @@ describe("verifyAiCandidates", () => {
     );
   });
 
-  it("P0-3, P0-4, P1-3, P1-7: enable=false 判 fail，官方前缀 activityMatches，纯 anyMatches 与 failureReason 精确归类", () => {
+  it("P0-3, P0-4, P1-3, P1-7: 规则组 enable=false 判 fail（规则级 enable 被 GKD 忽略），官方前缀 activityMatches，纯 anyMatches 与 failureReason 精确归类", () => {
     const snap = buildSnapshot();
     const picked = snap.nodeById.get(1)!;
 
-    // P0-3: group.enable === false / rule.enable === false 直接判 fail
+    // P0-3: 官方 RawAppRule 没有 enable 字段，规则级 enable=false 应被忽略、仍按匹配结果判定
     const disabledRule = verifyAiCandidates(
       snap,
       [candidate(['[text="跳过"]'], { enable: false })],
       picked,
     )[0];
-    expect(disabledRule.status).toBe("fail");
-    expect(disabledRule.diagnostics.join("\n")).toContain("enable=false");
+    expect(disabledRule.status).toBe("pass");
 
     const disabledGroupCand = candidate(['[text="跳过"]']);
     disabledGroupCand.app.groups[0].enable = false;

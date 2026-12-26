@@ -40,15 +40,27 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
   if (value.author !== undefined && typeof value.author !== "string") throw new Error("订阅的 author 必须是文字");
   const apps = value.apps ?? [];
   const ids = new Set<string>();
+  const normalizedApps: unknown[] = [];
   for (const app of apps as unknown[]) {
-    if (!isRecord(app) || typeof app.id !== "string" || !app.id.trim() || !Array.isArray(app.groups)) {
+    if (!isRecord(app) || typeof app.id !== "string" || !app.id.trim()) {
+      throw new Error("应用规则需要包名 id 和 groups 数组");
+    }
+    // 官方 RawApp.groups 是弹性列表：单个规则组对象、数组或省略都合法。
+    const rawGroups: unknown[] = app.groups === undefined || app.groups === null
+      ? []
+      : Array.isArray(app.groups)
+        ? app.groups
+        : isRecord(app.groups)
+          ? [app.groups]
+          : [];
+    if (app.groups !== undefined && app.groups !== null && !Array.isArray(app.groups) && !isRecord(app.groups)) {
       throw new Error("应用规则需要包名 id 和 groups 数组");
     }
     if (app.name !== undefined && typeof app.name !== "string") throw new Error(`应用 ${app.id} 的 name 必须是文字`);
     if (ids.has(app.id)) throw new Error(`订阅中存在重复应用包名：${app.id}`);
     ids.add(app.id);
     const groupKeys = new Set<number>();
-    for (const rawGroup of app.groups as unknown[]) {
+    for (const rawGroup of rawGroups) {
       const inspected = inspectLibraryGroup(rawGroup, { allowExternalReferences: true });
       if (!inspected.group) {
         throw new Error(`应用 ${app.id} 的规则组 ${inspected.name} 结构不支持：${inspected.error}`);
@@ -68,6 +80,7 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
       }
       groupKeys.add(inspected.group.key);
     }
+    normalizedApps.push({ ...app, groups: rawGroups });
   }
   if (value.globalGroups !== undefined && !Array.isArray(value.globalGroups)) {
     throw new Error("订阅的 globalGroups 必须是数组");
@@ -111,7 +124,7 @@ export function parseLibrarySubscription(text: string): LibrarySource["subscript
     categoryKeys.add(raw.key as number);
   }
   assertFiniteJson(value);
-  const result: Record<string, unknown> = { ...value, apps };
+  const result: Record<string, unknown> = { ...value, apps: normalizedApps };
   if (value.globalGroups !== undefined) result.globalGroups = globalGroups;
   if (value.categories !== undefined) result.categories = value.categories;
   return result as LibrarySource["subscription"];

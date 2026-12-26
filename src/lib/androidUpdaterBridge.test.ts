@@ -128,6 +128,18 @@ describe("fetchUpdateManifest 多源兜底（国内连不上 GitHub）", () => {
     expect(calls.some((u) => u.includes("ghproxy.net"))).toBe(true);
   });
 
+  it("直连返回坏 JSON 时继续尝试镜像", async () => {
+    const calls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      calls.push(String(url));
+      if (String(url).includes("ghproxy.net")) return okResponse();
+      return { ok: true, status: 200, text: async () => "<html>portal</html>" };
+    }) as unknown as typeof fetch;
+    const manifest = await fetchUpdateManifest();
+    expect(manifest.versionName).toBe("1.0.0");
+    expect(calls.some((u) => u.includes("ghproxy.net"))).toBe(true);
+  });
+
   it("全部网络失败时报网络错误", async () => {
     globalThis.fetch = (async () => {
       throw new TypeError("Failed to fetch");

@@ -9,7 +9,7 @@ import { saveInlineTestingState } from "../../lib/androidLite/storage";
 import { createSnapshotThumbnail } from "../../lib/androidLite/snapshotImage";
 import { controlKeyForPick, formatSnapshotAppName, isInlineItemImported, selectorDisplayIndex } from "../../lib/androidLite/snapshot";
 import type { SelectorCandidate } from "../../types/ruleDraft";
-import { inlineStatusLabel } from "../AndroidInlineActions";
+import { inlineStatusLabel } from "../../lib/inlineTestStatusLabels";
 import { buildLibraryTestSubscription } from "../../lib/subscriptionTesting";
 import { libraryContentKey } from "../../lib/subscriptionLibrary";
 import type { LibrarySelection, LibraryTest } from "../../types/subscriptionLibrary";

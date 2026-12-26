@@ -90,6 +90,10 @@ export interface ComposeStep {
   excludeMode?: "any" | "all";
   /** 来自已有候选时直接沿用其 matches，不再按 node/form 重新生成。 */
   matchesOverride?: string[] | null;
+  /** 候选自带的原始排除选择器（无法还原成节点时仍无损保留）。 */
+  excludeMatches?: string[] | null;
+  /** 候选自带的原始 excludeAllMatches。 */
+  excludeAllMatches?: string[] | null;
   /** 文本匹配自定义值（startsWith/endsWith/contains/regex/full）；空 = 自动推导。 */
   textValueOverride?: string | null;
   /** 前后缀组合的自定义前缀。 */

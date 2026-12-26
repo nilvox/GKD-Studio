@@ -2,7 +2,7 @@
 
 interface Window {
   GkdAndroidBridge?: {
-    copyToClipboard?: (text: string) => void;
+    copyToClipboard?: (text: string) => boolean;
     openExternalUrl?: (url: string) => void;
     openDouyinSearch?: () => void;
     setBackVisible?: (visible: boolean) => void;
@@ -42,6 +42,7 @@ interface Window {
       sha256: string,
       fileName: string,
     ) => void;
+    cancelDownload?: (requestId: string) => void;
     installApk?: (requestId: string, filePath: string) => void;
   };
   __GkdAndroidBridgeResult?: (

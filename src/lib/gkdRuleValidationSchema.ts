@@ -52,7 +52,6 @@ export const RULE_FIELDS = new Set([
   "excludeAllMatches",
   "activityIds",
   "excludeActivityIds",
-  "enable",
   "fastQuery",
   "matchRoot",
   "actionDelay",
@@ -94,9 +93,7 @@ export const GLOBAL_GROUP_FIELDS = new Set([
   "rules",
   "scopeKeys",
   "actionCd",
-  "cd",
   "actionDelay",
-  "delay",
   "fastQuery",
   "matchRoot",
   "matchDelay",
@@ -129,7 +126,6 @@ export const GLOBAL_RULE_FIELDS = new Set([
   "anyMatches",
   "excludeMatches",
   "excludeAllMatches",
-  "enable",
   "fastQuery",
   "matchRoot",
   "actionDelay",
@@ -137,8 +133,6 @@ export const GLOBAL_RULE_FIELDS = new Set([
   "matchTime",
   "actionMaximum",
   "actionCd",
-  "cd",
-  "delay",
   "forcedTime",
   "resetMatch",
   "snapshotUrls",
@@ -170,6 +164,22 @@ export const GLOBAL_APP_FIELDS = new Set([
   "excludeVersionNames",
 ]);
 
+/**
+ * 官方 RawGlobalRuleApp：全局规则 apps 项没有 enable 字段
+ * （RawGlobalApp 才有 enable，只用于 RawGlobalGroup.apps）。
+ */
+export const GLOBAL_RULE_APP_FIELDS = new Set([
+  "id",
+  "activityIds",
+  "excludeActivityIds",
+  "versionCode",
+  "versionCodes",
+  "excludeVersionCodes",
+  "versionName",
+  "versionNames",
+  "excludeVersionNames",
+]);
+
 export const SUBSCRIPTION_FIELDS = new Set([
   "id",
   "name",
@@ -183,7 +193,7 @@ export const SUBSCRIPTION_FIELDS = new Set([
   "supportUri",
 ]);
 
-export const CATEGORY_FIELDS = new Set(["key", "name", "enable"]);
+export const CATEGORY_FIELDS = new Set(["key", "name", "enable", "desc"]);
 
 export const ACTION_NAMES = new Set([
   "click",

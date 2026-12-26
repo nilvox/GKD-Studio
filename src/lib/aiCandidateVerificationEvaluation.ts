@@ -217,9 +217,10 @@ export function verifyRule({
     failureCodes.add("app_mismatch");
   }
 
-  if (group.enable === false || rule.enable === false) {
+  // 官方规则没有规则级 enable，只有规则组 enable 生效。
+  if (group.enable === false) {
     failureCodes.add("unsatisfied_condition");
-    diagnostics.push("规则或规则组 enable=false，已明确禁用。");
+    diagnostics.push("规则组 enable=false，已明确禁用。");
     return ruleResult({
       groupIndex,
       ruleIndex,
@@ -275,7 +276,6 @@ export function verifyRule({
           {
             key: rule.key ?? 0,
             matches,
-            ...(rule.enable !== undefined ? { enable: rule.enable } : {}),
             ...(anyMatches.length > 0 ? { anyMatches } : {}),
             ...(rule.excludeMatches
               ? { excludeMatches: rule.excludeMatches }

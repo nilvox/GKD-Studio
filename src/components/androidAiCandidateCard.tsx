@@ -9,7 +9,8 @@ import { validateAiCandidateAgainstSnapshot } from "../lib/selectorMatcher";
 import { collectAppDraftSwipeHardErrors, formatSwipeSummary } from "../lib/swipeGuardrails";
 import type { ParsedGkdSnapshot } from "../types/gkdSnapshot";
 import { collectAiCandidateSelectors, isAiCandidateSwipeTweaked } from "./AndroidAiShared";
-import { inlineStatusLabel, renderInlineCandidateActions } from "./AndroidInlineActions";
+import { renderInlineCandidateActions } from "./AndroidInlineActions";
+import { inlineStatusLabel } from "../lib/inlineTestStatusLabels";
 import { formatAiVerificationSummary } from "./androidAiFeedback";
 
 export function AndroidAiCandidateCard({

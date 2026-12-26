@@ -23,16 +23,6 @@ export function SnapshotImportDialog({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const generationRef = useRef(0);
 
-  useEffect(() => {
-    const previousBack = window.__GkdAndroidBack;
-    window.__GkdAndroidBack = () => {
-      if (!busy) onClose();
-    };
-    return () => {
-      window.__GkdAndroidBack = previousBack;
-    };
-  }, [busy, onClose]);
-
   useEffect(() => () => {
     generationRef.current += 1;
   }, []);
@@ -43,7 +33,14 @@ export function SnapshotImportDialog({
     setError("");
     try {
       const snapshots = await importTask;
-      if (generation !== generationRef.current) return;
+      if (generation !== generationRef.current) {
+        for (const snapshot of snapshots) {
+          if (snapshot.screenshotUrl.startsWith("blob:")) {
+            URL.revokeObjectURL(snapshot.screenshotUrl);
+          }
+        }
+        return;
+      }
       if (snapshots.length === 0) throw new Error("没有导入到快照");
       onImported(snapshots);
     } catch (cause) {

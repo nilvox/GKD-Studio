@@ -196,6 +196,11 @@ async function loadDeviceSnapshot(
   }
 
 function deleteLocalSnapshot(target: ParsedGkdSnapshot): void {
+    const urlsToRevoke = new Set<string>();
+    if (target.screenshotUrl) urlsToRevoke.add(target.screenshotUrl);
+    if (snapshot?.id === target.id && snapshot.screenshotUrl) {
+      urlsToRevoke.add(snapshot.screenshotUrl);
+    }
     setLocalSnapshots((current) => current.filter((item) => item.id !== target.id));
     setSnapshotMemory((current) => {
       const next = { ...current };
@@ -203,33 +208,31 @@ function deleteLocalSnapshot(target: ParsedGkdSnapshot): void {
       return next;
     });
     if (snapshot?.id === target.id) {
-      setSnapshot((previous) => {
-        if (previous) URL.revokeObjectURL(previous.screenshotUrl);
-        return null;
-      });
+      setSnapshot(null);
       setPickResult(null);
       setSelectedCandidateId(null);
       changeMainView("home");
-    } else {
-      URL.revokeObjectURL(target.screenshotUrl);
     }
+    urlsToRevoke.forEach((url) => URL.revokeObjectURL(url));
     setLocalDeleteTarget(null);
     actions.showMainTransient("已删除本地快照");
   }
 
 function handleImportedSnapshots(snapshots: ParsedGkdSnapshot[]): void {
+    const importedIds = new Set(snapshots.map((next) => next.id));
+    const urlsToRevoke = new Set<string>();
+    scope.localSnapshots.forEach((item) => {
+      if (importedIds.has(item.id) && item.screenshotUrl) {
+        urlsToRevoke.add(item.screenshotUrl);
+      }
+    });
     setLocalSnapshots((current) => {
-      const importedIds = new Set(snapshots.map((next) => next.id));
-      current.forEach((item) => {
-        if (importedIds.has(item.id) && item.screenshotUrl) {
-          URL.revokeObjectURL(item.screenshotUrl);
-        }
-      });
       return [
         ...snapshots,
         ...current.filter((item) => !importedIds.has(item.id)),
       ];
     });
+    urlsToRevoke.forEach((url) => URL.revokeObjectURL(url));
     setSnapshotImportOpen(false);
     openSnapshot(snapshots[0]);
     actions.showMainTransient(`已导入 ${snapshots.length} 条快照`);
@@ -252,16 +255,14 @@ function openSnapshot(nextSnapshot: ParsedGkdSnapshot): void {
       : nextSnapshot.nodeById.get(remembered.nodeId);
     const rememberedPick = rememberedNode ? pickExistingNode(nextSnapshot, rememberedNode)
       : remembered?.point ? pickNodeAtPoint(nextSnapshot, remembered.point) : null;
-    setSnapshot((previous) => {
-      if (
-        previous &&
-        !previous.sourceName.startsWith("本地导入") &&
-        !previous.sourceName.startsWith("分享快照")
-      ) {
-        URL.revokeObjectURL(previous.screenshotUrl);
-      }
-      return nextSnapshot;
-    });
+    if (
+      previousSnapshot &&
+      !previousSnapshot.sourceName.startsWith("本地导入") &&
+      !previousSnapshot.sourceName.startsWith("分享快照")
+    ) {
+      URL.revokeObjectURL(previousSnapshot.screenshotUrl);
+    }
+    setSnapshot(nextSnapshot);
     setPickResult(rememberedPick);
     setSelectedCandidateId(remembered?.selectedCandidateId ?? null);
     // 切到新快照时清掉上一张快照残留的 AI 候选 / 选区，避免旧 AI 提示还停在新画布上。

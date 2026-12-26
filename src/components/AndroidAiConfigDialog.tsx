@@ -39,6 +39,81 @@ export interface AndroidAiConfigDialogHandle {
   dismissModelPicker: () => boolean;
 }
 
+interface NumericConfigInputProps {
+  value: number;
+  min: number;
+  max: number;
+  inputMode: "decimal" | "numeric";
+  integer?: boolean;
+  onCommit: (value: number) => void;
+  onFocus: () => void;
+}
+
+/**
+ * 数字配置输入框：本地字符串承接输入，只在数值有效时同步给草稿，
+ * 失焦时再钳位。避免逐键 Number()+钳位吃掉小数点或把 timeout 的 1 变成 5000。
+ */
+function NumericConfigInput({
+  value,
+  min,
+  max,
+  inputMode,
+  integer = false,
+  onCommit,
+  onFocus,
+}: NumericConfigInputProps) {
+  const [text, setText] = useState(String(value));
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusedRef.current) setText(String(value));
+  }, [value]);
+
+  const clamp = (candidate: number) => {
+    const bounded = Math.min(max, Math.max(min, candidate));
+    return integer ? Math.round(bounded) : bounded;
+  };
+
+  return (
+    <input
+      className="android-input"
+      inputMode={inputMode}
+      value={text}
+      onFocus={() => {
+        focusedRef.current = true;
+        onFocus();
+      }}
+      onChange={(event) => {
+        const nextText = event.target.value;
+        setText(nextText);
+        if (nextText.trim() === "") return;
+        const parsed = Number(nextText);
+        if (!Number.isFinite(parsed) || parsed < min || parsed > max) return;
+        if (integer && !Number.isInteger(parsed)) return;
+        onCommit(clamp(parsed));
+      }}
+      onBlur={() => {
+        focusedRef.current = false;
+        if (text.trim() === "") {
+          setText(String(value));
+          return;
+        }
+        const parsed = Number(text);
+        if (!Number.isFinite(parsed)) {
+          setText(String(value));
+          return;
+        }
+        const normalized = clamp(parsed);
+        setText(String(normalized));
+        onCommit(normalized);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 export interface AndroidAiConfigDialogProps {
   profiles: AiModelProfile[];
   activeProfileId: string;
@@ -462,38 +537,36 @@ export const AndroidAiConfigDialog = forwardRef<
           <div className="android-ai-config-grid">
             <label>
               <span>Temperature</span>
-              <input
-                className="android-input"
+              <NumericConfigInput
+                value={draft.config.temperature}
+                min={0}
+                max={2}
                 inputMode="decimal"
-                value={String(draft.config.temperature)}
-                onChange={(event) =>
-                  updateDraftConfig({ temperature: Number(event.target.value) })
-                }
+                onCommit={(temperature) => updateDraftConfig({ temperature })}
                 onFocus={dismissTransientNoticeOnFocus}
               />
             </label>
             <label>
               <span>Timeout(ms)</span>
-              <input
-                className="android-input"
+              <NumericConfigInput
+                value={draft.config.timeoutMs}
+                min={5000}
+                max={300000}
                 inputMode="numeric"
-                value={String(draft.config.timeoutMs)}
-                onChange={(event) =>
-                  updateDraftConfig({ timeoutMs: Number(event.target.value) })
-                }
+                integer
+                onCommit={(timeoutMs) => updateDraftConfig({ timeoutMs })}
                 onFocus={dismissTransientNoticeOnFocus}
               />
             </label>
           </div>
           <label>
             <span>Top P</span>
-            <input
-              className="android-input"
+            <NumericConfigInput
+              value={draft.config.topP ?? 1}
+              min={0}
+              max={1}
               inputMode="decimal"
-              value={String(draft.config.topP ?? 1)}
-              onChange={(event) =>
-                updateDraftConfig({ topP: Number(event.target.value) })
-              }
+              onCommit={(topP) => updateDraftConfig({ topP })}
               onFocus={dismissTransientNoticeOnFocus}
             />
           </label>

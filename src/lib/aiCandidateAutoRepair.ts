@@ -23,7 +23,6 @@ export function candidateCoreFingerprint(candidate: AiRuleCandidate): string {
       (group as { delay?: number }).delay ??
       null,
     rules: group.rules.map((rule) => ({
-      enable: rule.enable ?? null,
       matches: rule.matches ?? [],
       anyMatches: rule.anyMatches ?? [],
       excludeMatches: rule.excludeMatches ?? [],

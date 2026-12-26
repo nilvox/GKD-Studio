@@ -89,4 +89,48 @@ describe("snapshot import", () => {
     expect(snapshots[0].screenshotUrl).toBe("blob:import-test");
     expect(snapshots[0].sourceName).toBe("snapshot.zip");
   });
+
+  it("ignores extra manifest.json and preview.png entries", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:import-exact");
+    const png = new Uint8Array([137, 80, 78, 71, 9, 9, 9]);
+    const bytes = zipSync({
+      "manifest.json": strToU8(JSON.stringify({ title: "not a snapshot" })),
+      "preview.png": png,
+      "snapshot.json": strToU8(JSON.stringify(fixture())),
+      "screenshot.png": png,
+    });
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer;
+    const snapshots = await importSnapshotsFromZip(new Blob([buffer]), "mixed.zip");
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0].appId).toBe("com.demo");
+  });
+
+  it("revokes created blob URLs when a later nested zip is invalid", async () => {
+    const png = new Uint8Array([137, 80, 78, 71, 1]);
+    const validZip = zipSync({
+      "snapshot.json": strToU8(JSON.stringify(fixture())),
+      "screenshot.png": png,
+    });
+    const invalidZip = zipSync({
+      "snapshot.json": strToU8(JSON.stringify({ ...fixture(), nodes: "invalid" })),
+      "screenshot.png": png,
+    });
+    const bytes = zipSync({
+      "one.zip": validZip,
+      "two.zip": invalidZip,
+    });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:partial-import");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer;
+    await expect(
+      importSnapshotsFromZip(new Blob([buffer]), "batch.zip"),
+    ).rejects.toThrow(/nodes/);
+    expect(revoke).toHaveBeenCalledWith("blob:partial-import");
+  });
 });

@@ -142,11 +142,27 @@ export function validateAnnouncement(obj: unknown): obj is Announcement {
  */
 export function shouldShowAnnouncement(
   announcement: Announcement | null,
-  lastReadId: string | null
+  lastReadId: string | null,
+  currentVersionCode?: number,
 ): boolean {
   if (!announcement || !announcement.enabled) return false;
+  if (isAnnouncementUpdateCovered(announcement, currentVersionCode)) return false;
   if (announcement.forced) return true;
   return announcement.id !== lastReadId;
+}
+
+/** 更新公告的目标版本已经安装（或更旧）时视为已覆盖，避免升级后继续强弹。 */
+export function isAnnouncementUpdateCovered(
+  announcement: Announcement,
+  currentVersionCode?: number,
+): boolean {
+  return (
+    announcement.type === "update" &&
+    typeof announcement.versionCode === "number" &&
+    typeof currentVersionCode === "number" &&
+    currentVersionCode > 0 &&
+    announcement.versionCode <= currentVersionCode
+  );
 }
 
 /**
@@ -154,9 +170,11 @@ export function shouldShowAnnouncement(
  */
 export function hasUnreadAnnouncement(
   announcement: Announcement | null,
-  lastReadId: string | null
+  lastReadId: string | null,
+  currentVersionCode?: number,
 ): boolean {
   if (!announcement || !announcement.enabled) return false;
+  if (isAnnouncementUpdateCovered(announcement, currentVersionCode)) return false;
   return announcement.id !== lastReadId;
 }
 

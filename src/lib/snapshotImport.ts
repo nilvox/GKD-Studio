@@ -84,10 +84,38 @@ function screenshotMime(name: string): string {
   return "image/png";
 }
 
-function findEntry(entries: Record<string, Uint8Array>, suffixes: string[]): string | null {
-  return Object.keys(entries).find((name) =>
-    suffixes.some((suffix) => name.toLowerCase().endsWith(suffix)),
-  ) ?? null;
+const SNAPSHOT_JSON_NAMES = ["snapshot.json"];
+const SNAPSHOT_IMAGE_NAMES = [
+  "screenshot.webp",
+  "screenshot.png",
+  "screenshot.jpg",
+  "screenshot.jpeg",
+];
+
+function entryBaseName(name: string): string {
+  const slash = name.lastIndexOf("/");
+  return (slash >= 0 ? name.slice(slash + 1) : name).toLowerCase();
+}
+
+/**
+ * 只认官方约定的文件名：snapshot.json + screenshot.*。
+ * 根目录精确匹配优先，其次才是子目录里的同名文件，避免被 manifest.json
+ * 或额外的预览图标抢先匹配。
+ */
+function findSnapshotEntry(
+  entries: Record<string, Uint8Array>,
+  names: string[],
+): string | null {
+  const keys = Object.keys(entries);
+  for (const wanted of names) {
+    const direct = keys.find((name) => name.toLowerCase() === wanted);
+    if (direct) return direct;
+  }
+  for (const wanted of names) {
+    const nested = keys.find((name) => entryBaseName(name) === wanted);
+    if (nested) return nested;
+  }
+  return null;
 }
 
 function extractFromZip(
@@ -95,6 +123,7 @@ function extractFromZip(
   sourceName: string,
   depth = 0,
   budget = { entries: 0, bytes: 0 },
+  createdUrls: string[] = [],
 ): ParsedGkdSnapshot[] {
   if (depth > 2) return [];
   const entries = unzipSync(bytes, {
@@ -111,8 +140,8 @@ function extractFromZip(
   });
   const names = Object.keys(entries);
 
-  const jsonName = findEntry(entries, [".json"]);
-  const imageName = findEntry(entries, [".png", ".webp", ".jpg", ".jpeg"]);
+  const jsonName = findSnapshotEntry(entries, SNAPSHOT_JSON_NAMES);
+  const imageName = findSnapshotEntry(entries, SNAPSHOT_IMAGE_NAMES);
   if (jsonName && imageName) {
     if (entries[jsonName].byteLength > MAX_JSON_BYTES) throw new Error("snapshot.json 过大");
     const raw = JSON.parse(new TextDecoder().decode(entries[jsonName])) as RawGkdSnapshot;
@@ -122,6 +151,7 @@ function extractFromZip(
       type: screenshotMime(imageName),
     });
     const screenshotUrl = URL.createObjectURL(blob);
+    createdUrls.push(screenshotUrl);
     return [
       normalizeSnapshot(
         raw,
@@ -134,7 +164,9 @@ function extractFromZip(
   const nested = names.filter((name) => name.toLowerCase().endsWith(".zip"));
   const result: ParsedGkdSnapshot[] = [];
   for (const name of nested) {
-    result.push(...extractFromZip(entries[name], sourceName || name, depth + 1, budget));
+    result.push(
+      ...extractFromZip(entries[name], sourceName || name, depth + 1, budget, createdUrls),
+    );
   }
   return result;
 }
@@ -146,11 +178,17 @@ export async function importSnapshotsFromZip(
   if (blob.size > MAX_ZIP_BYTES) throw new Error("ZIP 文件太大");
   const bytes = new Uint8Array(await readBlobAsArrayBuffer(blob));
   if (!isZip(bytes)) throw new Error("不是有效的 ZIP 文件");
-  const snapshots = extractFromZip(bytes, sourceName);
-  if (snapshots.length === 0) {
-    throw new Error("ZIP 里没有 snapshot.json + 截图");
+  const createdUrls: string[] = [];
+  try {
+    const snapshots = extractFromZip(bytes, sourceName, 0, { entries: 0, bytes: 0 }, createdUrls);
+    if (snapshots.length === 0) {
+      throw new Error("ZIP 里没有 snapshot.json + 截图");
+    }
+    return snapshots;
+  } catch (cause) {
+    for (const url of createdUrls) URL.revokeObjectURL(url);
+    throw cause;
   }
-  return snapshots;
 }
 
 async function resolveImportIdFromSnapshotLink(

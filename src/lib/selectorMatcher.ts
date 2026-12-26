@@ -174,18 +174,17 @@ function validateRule(
   group: AppRuleDraft["groups"][number],
   rule: RuleDraft,
 ): SelectorValidation {
-  if (group.enable === false || rule.enable === false) {
+  // 官方 RawAppRule 没有 enable 字段；规则级 enable 会被 GKD 解析器忽略。
+  // 只有规则组 enable 才真正控制规则是否启用。
+  if (group.enable === false) {
     return emptyValidation(
       "unsatisfied",
-      "规则或规则组 enable=false，已明确禁用",
+      "规则组 enable=false，已明确禁用",
       "disabled",
     );
   }
   if (group.enable !== undefined && typeof group.enable !== "boolean") {
     return emptyValidation("partial", "规则组 enable 字段类型无法验证，保留原值", "partial");
-  }
-  if (rule.enable !== undefined && typeof rule.enable !== "boolean") {
-    return emptyValidation("partial", "规则 enable 字段类型无法验证，保留原值", "partial");
   }
   const excludeActivityIds =
     rule.excludeActivityIds === undefined

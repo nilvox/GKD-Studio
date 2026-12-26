@@ -10,6 +10,7 @@ export const UPDATE_MANIFEST_URL =
 
 /** 版本清单/权限等轻量桥请求的超时(毫秒);APK 下载不限时。 */
 export const UPDATE_CHECK_TIMEOUT_MS = 15000;
+export const UPDATE_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** 下载 APK 时的本地文件名(写入应用外部私有目录)。 */
 export const UPDATE_APK_FILE_NAME = "gkd-rule-studio-update.apk";
@@ -130,6 +131,7 @@ export function buildManifestUrls(): string[] {
 /** 拉取最新版 update.json 并解析：按候选地址依次尝试，任一成功即返回。 */
 export async function fetchUpdateManifest(): Promise<UpdateManifest> {
   let lastHttpStatus: number | null = null;
+  let lastParseError: UpdateBridgeError | null = null;
   for (const url of buildManifestUrls()) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), UPDATE_CHECK_TIMEOUT_MS);
@@ -142,13 +144,18 @@ export async function fetchUpdateManifest(): Promise<UpdateManifest> {
       // 响应体读取同样受本次超时约束，避免先回头再永久卡在 response.text()。
       return parseUpdateManifest(await response.text());
     } catch (cause) {
-      if (cause instanceof UpdateBridgeError || cause instanceof SyntaxError) throw cause;
-      // 网络错误/超时或 body 读取失败 → 换下一个源
+      // 单源坏 JSON / 校验失败也只淘汰该源，继续尝试镜像，全部失败后再报错。
+      if (cause instanceof UpdateBridgeError) {
+        lastParseError = cause;
+      } else if (cause instanceof SyntaxError) {
+        lastParseError = new UpdateBridgeError("版本清单格式错误");
+      }
       continue;
     } finally {
       window.clearTimeout(timer);
     }
   }
+  if (lastParseError) throw lastParseError;
   if (lastHttpStatus !== null) {
     throw new UpdateBridgeError(`检查更新失败:HTTP ${lastHttpStatus}`);
   }
@@ -245,6 +252,8 @@ export function openInstallSettings(): void {
   window.GkdAndroidBridge?.openInstallSettings?.();
 }
 
+let activeApkDownloadId: string | null = null;
+
 /**
  * 下载 APK:原生侧按 直链→镜像 顺序尝试,期间 onProgress 回调。
  * 成功返回安装包绝对路径;校验失败或全部地址失败时 reject。
@@ -264,7 +273,10 @@ export function downloadApk(
       new UpdateBridgeError("版本清单缺少有效的 sha256，拒绝安装未经校验的安装包"),
     );
   }
-  const bridge = window.GkdAndroidBridge as { downloadApk?: unknown } | undefined;
+  const bridge = window.GkdAndroidBridge as {
+    downloadApk?: unknown;
+    cancelDownload?: unknown;
+  } | undefined;
   const fn = bridge?.downloadApk;
   if (typeof fn !== "function") {
     return Promise.reject(new UpdateBridgeError("当前环境不支持软件内更新"));
@@ -272,9 +284,11 @@ export function downloadApk(
 
   return new Promise((resolve, reject) => {
     const requestId = makeRequestId("download-apk");
+    activeApkDownloadId = requestId;
     const previous = window.__GkdAndroidBridgeResult;
     const previousProgress = window.__GkdUpdateProgress;
     let settled = false;
+    let timeout = 0;
 
     const resultHandler = (callbackId: string, result: BridgeResult) => {
       if (callbackId !== requestId) {
@@ -310,29 +324,69 @@ export function downloadApk(
 
     window.__GkdAndroidBridgeResult = resultHandler;
     window.__GkdUpdateProgress = progressHandler;
+    timeout = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        if (bridge && typeof bridge.cancelDownload === "function") {
+          (bridge.cancelDownload as (id: string) => void).call(bridge, requestId);
+        }
+      } catch {
+        // 原生端已经结束时取消失败，不影响本地超时结果。
+      }
+      cleanup();
+      reject(new UpdateBridgeError("下载超时，请重试"));
+    }, UPDATE_DOWNLOAD_TIMEOUT_MS);
 
     function cleanup(): void {
+      window.clearTimeout(timeout);
       if (window.__GkdAndroidBridgeResult === resultHandler) {
         window.__GkdAndroidBridgeResult = previous;
       }
       if (window.__GkdUpdateProgress === progressHandler) {
         window.__GkdUpdateProgress = previousProgress;
       }
+      if (activeApkDownloadId === requestId) activeApkDownloadId = null;
     }
 
-    (fn as (
-      requestId: string,
-      urlsJson: string,
-      sha256: string,
-      fileName: string,
-    ) => void).call(
-      bridge,
-      requestId,
-      JSON.stringify(urls),
-      sha256,
-      UPDATE_APK_FILE_NAME,
-    );
+    try {
+      (fn as (
+        requestId: string,
+        urlsJson: string,
+        sha256: string,
+        fileName: string,
+      ) => void).call(
+        bridge,
+        requestId,
+        JSON.stringify(urls),
+        sha256,
+        UPDATE_APK_FILE_NAME,
+      );
+    } catch (cause) {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(
+          new UpdateBridgeError(
+            cause instanceof Error ? cause.message : "下载启动失败",
+          ),
+        );
+      }
+    }
   });
+}
+
+/** 取消当前正在进行的 APK 下载并释放原生连接。 */
+export function cancelActiveApkDownload(): boolean {
+  const requestId = activeApkDownloadId;
+  const bridge = window.GkdAndroidBridge;
+  if (!requestId || typeof bridge?.cancelDownload !== "function") return false;
+  try {
+    bridge.cancelDownload(requestId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** 调起系统安装器安装 APK;未开"未知来源"权限时 reject(needPermission=true)。 */

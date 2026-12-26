@@ -6,12 +6,17 @@ import type { NormalizedSnapshotNode } from "../types/gkdSnapshot";
 import type { ComposeStep } from "../types/ruleComposer";
 import { GKD_TEXT_FORMS } from "../data/composeCapabilities";
 import { applyComposeDefaults, saveComposeDefaults } from "../lib/composeDefaults";
+import { blocksRuleCopy, isPartialValidation } from "../lib/composeValidation";
 import { useSheetResize } from "./hooks/useSheetResize";
 import { composeAppRuleDraft, composeGlobalRuleGroup, createBackStep, createComposeStep, stringifyRuleOutput, stringifyGlobalRuleOutput, type RuleOutputDepth } from "../lib/ruleComposer";
 import type { ComposeRuleScope } from "../types/ruleComposer";
 import { pickNodeAtPoint } from "../lib/nodePicker";
 import { parseUrlText } from "../lib/composePanelText";
 import { AdvancedControlValues, COMPOSE_EXAMPLE_URLS_KEY, COMPOSE_SNAPSHOT_URLS_KEY, CopyRulePanelProps, NODE_LIST_LIMIT, SCENARIOS, nodeLabelText, nodeSearchText, readComposeText } from "./copyRulePanelShared";
+
+function nodeHasSelectorAttrs(node: NormalizedSnapshotNode): boolean {
+  return Boolean(node.attr.text || node.attr.desc || node.attr.vid || node.attr.id);
+}
 
 export function useCopyRulePanelController({
   snapshot,
@@ -22,20 +27,27 @@ export function useCopyRulePanelController({
 }: CopyRulePanelProps) {
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const headerDragYRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const scrollTimerRef = useRef<number | null>(null);
+  const copyInFlightRef = useRef(false);
   const { panelRef, panelStyle, dragging, handleProps } = useSheetResize<HTMLDivElement>(
     true,
     80,
     { initialRatio: 0.92, collapseBelow: 150, onCollapse: onClose },
   );
-  const [entered, setEntered] = useState(true);
+  // 与 0.3.2 一致：面板首帧即完全不透明。只有遮罩层允许淡入；
+  // 若面板自身也做 opacity 0→1，底下的候选抽屉/画布会透过半透明面板闪一帧。
+  const [entered] = useState(true);
   const [steps, setSteps] = useState<ComposeStep[]>(() => initialSteps.map((step) => ({ ...step })));
-
+  const stepsRef = useRef(steps);
+  function updateSteps(updater: (prev: ComposeStep[]) => ComposeStep[]) {
+    const next = updater(stepsRef.current);
+    stepsRef.current = next;
+    setSteps(next);
+  }
   useEffect(() => {
-    const id = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => setEntered(true));
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, []);
+    stepsRef.current = steps;
+  }, [steps]);
 
   // 背景滚动锁统一由 ModalLayer 管理，避免多层弹窗各自保存/还原造成死锁。
   const [expandedId, setExpandedId] = useState<string | null>(() => initialSteps[0]?.id ?? null);
@@ -164,12 +176,27 @@ export function useCopyRulePanelController({
     [snapshot],
   );
 
+  const triggerCandidateTotal = useMemo(() => {
+    const keyword = triggerQuery.trim().toLowerCase();
+    return snapshot.nodes
+      .filter((node) => {
+        if (!node.attr.clickable) return false;
+        if (!node.attr.visibleToUser || node.attr.width <= 0 || node.attr.height <= 0) return false;
+        if (!nodeHasSelectorAttrs(node)) return false;
+        if (!keyword) return true;
+        return [node.attr.text, node.attr.desc, node.attr.vid, node.attr.id, node.attr.name]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(keyword));
+      })
+      .length;
+  }, [snapshot, triggerQuery]);
   const triggerCandidates = useMemo(() => {
     const keyword = triggerQuery.trim().toLowerCase();
     return snapshot.nodes
       .filter((node) => {
         if (!node.attr.clickable) return false;
         if (!node.attr.visibleToUser || node.attr.width <= 0 || node.attr.height <= 0) return false;
+        if (!nodeHasSelectorAttrs(node)) return false;
         if (!keyword) return true;
         return [node.attr.text, node.attr.desc, node.attr.vid, node.attr.id, node.attr.name]
           .filter(Boolean)
@@ -200,9 +227,11 @@ export function useCopyRulePanelController({
   }, [result]);
 
   const hasEmptyRule = result.steps.some((stepResult) => !stepResult.rule);
-  const hasUnsatisfied = result.steps.some(
-    (stepResult) =>
-      Boolean(stepResult.validation?.status) && stepResult.validation?.status !== "satisfied",
+  const hasUnsatisfied = result.steps.some((stepResult) =>
+    blocksRuleCopy(stepResult.validation?.status),
+  );
+  const hasPartial = result.steps.some((stepResult) =>
+    isPartialValidation(stepResult.validation?.status),
   );
   const hasDraft = ruleScope === "global"
     ? Boolean(result.globalGroup)
@@ -231,28 +260,80 @@ export function useCopyRulePanelController({
   const draftForTest = ruleScope === "app" && result.json5 ? result.draft : null;
 
   useEffect(() => {
+    if (copyInFlightRef.current) return;
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     setCopyState("idle");
   }, [outputText]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
+
+  function scheduleCopyReset(delay: number) {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopyState("idle");
+    }, delay);
+  }
 
   function nextStepId(): string {
     idCounter.current += 1;
     return "crp-step-" + idCounter.current + "-" + Math.random().toString(36).slice(2, 6);
   }
 
+  function applyScenarioToStep(step: ComposeStep): ComposeStep {
+    const preset = SCENARIOS.find((item) => item.key === scenario);
+    if (!preset) return step;
+    return {
+      ...step,
+      matchTime: preset.matchTime,
+      actionMaximum: preset.actionMaximum,
+      resetMatch: preset.resetMatch,
+    };
+  }
+
   function patchStep(id: string, patch: Partial<ComposeStep>) {
-    setSteps((prev) => {
-      const next = prev.map((step) => (step.id === id ? { ...step, ...patch } : step));
-      const target = next.find((step) => step.id === id);
-      if (target) saveComposeDefaults(target);
-      return next;
-    });
+    const next = stepsRef.current.map((step) =>
+      step.id === id ? { ...step, ...patch } : step,
+    );
+    updateSteps(() => next);
+    const target = next.find((step) => step.id === id);
+    if (target) saveComposeDefaults(target);
+    if (
+      "matchTime" in patch ||
+      "actionMaximum" in patch ||
+      "resetMatch" in patch
+    ) {
+      setScenario("");
+    }
   }
 
   function scrollStepIntoView(stepId: string): void {
-    window.setTimeout(() => {
-      document
-        .querySelector(`[data-step-id="${stepId}"]`)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null;
+      const target = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-step-id]"),
+      ).find((element) => element.dataset.stepId === stepId);
+      const scroller = bodyScrollRef.current;
+      if (!target || !scroller) return;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (targetRect.top < scrollerRect.top) {
+        scroller.scrollTop = Math.max(
+          0,
+          scroller.scrollTop - (scrollerRect.top - targetRect.top),
+        );
+      } else if (targetRect.bottom > scrollerRect.bottom) {
+        scroller.scrollTop += targetRect.bottom - scrollerRect.bottom;
+      }
     }, 0);
   }
 
@@ -280,12 +361,17 @@ export function useCopyRulePanelController({
       setAddStatus("该节点已不在快照里，无法添加触发");
       return;
     }
-    const step = applyComposeDefaults(created);
+    const customSelector = triggerSelectorText.trim();
+    const node = snapshot.nodeById.get(triggerNodeId);
+    if (!customSelector && (!node || !nodeHasSelectorAttrs(node))) {
+      setAddStatus("该节点没有可用于生成选择器的属性，请填写自定义选择器");
+      return;
+    }
+    const step = applyScenarioToStep(applyComposeDefaults(created));
     const ids = parseActivityIds(triggerActivityText);
     step.activityIds = ids.length > 0 ? ids : snapshot.activityId ? [snapshot.activityId] : [];
-    const customSelector = triggerSelectorText.trim();
     if (customSelector) step.selectorOverride = customSelector;
-    setSteps((prev) => [...prev, step]);
+    updateSteps((prev) => [...prev, step]);
     setExpandedId(step.id);
     setTriggerPickerOpen(false);
     setAddStatus("已添加第 " + (steps.length + 1) + " 步：" + (step.nodeLabel ?? "#" + step.nodeId));
@@ -293,47 +379,67 @@ export function useCopyRulePanelController({
   }
 
   function addNodeStep(node: NormalizedSnapshotNode) {
+    if (!nodeHasSelectorAttrs(node)) {
+      setAddStatus("该节点没有可用于生成选择器的属性，换一个有 text/desc/vid/id 的节点");
+      return;
+    }
     const created = createComposeStep(snapshot, node.id, nextStepId());
-    const step = created ? applyComposeDefaults(created) : null;
+    const step = created ? applyScenarioToStep(applyComposeDefaults(created)) : null;
     if (!step) {
       setAddStatus("该节点已不在快照里，无法生成步骤");
       return;
     }
-    setSteps((prev) => [...prev, step]);
+    updateSteps((prev) => [...prev, step]);
     setExpandedId(step.id);
     setAddStatus("已添加第 " + (steps.length + 1) + " 步：" + (step.nodeLabel ?? "#" + node.id));
     scrollStepIntoView(step.id);
   }
 
   function addBackStep() {
-    const step = createBackStep(nextStepId());
+    const step = applyScenarioToStep(createBackStep(nextStepId()));
     if (snapshot.activityId) step.activityIds = [snapshot.activityId];
-    setSteps((prev) => [...prev, step]);
+    updateSteps((prev) => [...prev, step]);
     setExpandedId(step.id);
     setAddStatus("已添加第 " + (steps.length + 1) + " 步：返回（根节点触发）");
   }
 
   function removeStep(id: string) {
-    const index = steps.findIndex((step) => step.id === id);
-    const next = steps.filter((step) => step.id !== id);
-    setSteps(next);
+    const index = stepsRef.current.findIndex((step) => step.id === id);
+    if (index < 0) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.confirm === "function" &&
+      !window.confirm(`确认删除第 ${index + 1} 步？`)
+    ) {
+      return;
+    }
+    const next = stepsRef.current.filter((step) => step.id !== id);
+    updateSteps(() => next);
     if (expandedId === id) {
       const fallback = next[Math.min(Math.max(index, 0), next.length - 1)];
       setExpandedId(fallback ? fallback.id : null);
     }
+    setScopeValidity((current) => {
+      if (!(id in current)) return current;
+      const updated = { ...current };
+      delete updated[id];
+      return updated;
+    });
   }
 
   function moveStep(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= steps.length) return;
-    const next = [...steps];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    setSteps(next);
+    updateSteps((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
   }
 
   function clearStepLimits(): void {
-    setSteps((prev) =>
+    updateSteps((prev) =>
       prev.map((step) => ({
         ...step,
         matchTime: null,
@@ -341,13 +447,14 @@ export function useCopyRulePanelController({
         resetMatch: "",
       })),
     );
+    setScenario("");
   }
 
   function applyScenario(key: string) {
     const preset = SCENARIOS.find((item) => item.key === key);
     setScenario(preset ? preset.key : "");
     if (!preset) return;
-    setSteps((prev) =>
+    updateSteps((prev) =>
       prev.map((step) => ({
         ...step,
         matchTime: preset.matchTime,
@@ -384,17 +491,22 @@ export function useCopyRulePanelController({
   }
 
   async function handleCopy() {
-    if (copyDisabled) return;
+    if (copyDisabled || copyInFlightRef.current) return;
+    copyInFlightRef.current = true;
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     setCopyState("copying");
     try {
       const copied = await onCopy(outputText);
       setCopyState(copied ? "ok" : "fail");
-      if (copied) {
-        window.setTimeout(() => setCopyState("idle"), 1200);
-      }
+      scheduleCopyReset(copied ? 1200 : 2200);
     } catch {
       setCopyState("fail");
-      window.setTimeout(() => setCopyState("idle"), 2200);
+      scheduleCopyReset(2200);
+    } finally {
+      copyInFlightRef.current = false;
     }
   }
 
@@ -409,7 +521,7 @@ export function useCopyRulePanelController({
         ? "已复制到剪贴板"
         : copyState === "fail"
           ? "复制失败，请重试或展开 JSON5 手动复制"
-          : copyBlockReason;
+          : copyBlockReason || (hasPartial ? "部分条件无法在当前快照验证，仍可复制" : "");
 
 
   return {
@@ -420,7 +532,6 @@ export function useCopyRulePanelController({
     dragging,
     handleProps,
     entered,
-    setEntered,
     steps,
     setSteps,
     expandedId,
@@ -484,6 +595,7 @@ export function useCopyRulePanelController({
     stepResultById,
     visibleNodes,
     triggerCandidates,
+    triggerCandidateTotal,
     filteredNodes,
     shownNodes,
     selectedNodeIds,

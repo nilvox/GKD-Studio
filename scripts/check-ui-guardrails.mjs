@@ -362,6 +362,35 @@ for (const cssFile of allSrcCss) {
   checkCssFile(cssFile, { forbidTopSafeArea, isLegacyBase });
 }
 
+// 1.5 CSS 入口不得在模块拆分中丢失：组件样式必须由至少一个生产模块导入。
+// snapshot-tools.css 是历史遗留文件，当前没有对应组件使用，单独排除。
+const prodImporters = walkFiles(
+  join(REPO_ROOT, "src"),
+  (p) => /\.(ts|tsx)$/.test(p) && !/\.(test|spec)\.(ts|tsx)$/.test(p),
+);
+const importedCss = new Set();
+for (const sourceFile of prodImporters) {
+  const sourceText = readFileSync(sourceFile, "utf8");
+  const importPattern = /import\s+["']([^"']+\.css)["']/g;
+  let match;
+  while ((match = importPattern.exec(sourceText)) !== null) {
+    importedCss.add(resolve(sourceFile, "..", match[1]));
+  }
+}
+for (const cssFile of allSrcCss) {
+  const rel = relative(REPO_ROOT, cssFile).replaceAll("\\", "/");
+  if (rel === "src/components/snapshot-tools.css") continue;
+  if (rel.startsWith("src/components/") && !importedCss.has(resolve(cssFile))) {
+    addViolation(
+      "css-entry-missing",
+      cssFile,
+      1,
+      rel,
+      "在仍被使用的组件入口中导入对应 CSS，模块拆分后不得丢失样式副作用导入。",
+    );
+  }
+}
+
 // 2. TSX 内联样式 / 模板字符串静态护栏
 const allSrcTsx = walkFiles(join(REPO_ROOT, "src"), (p) => extname(p) === ".tsx");
 for (const tsxFile of allSrcTsx) {

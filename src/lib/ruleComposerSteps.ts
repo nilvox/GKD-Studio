@@ -252,7 +252,19 @@ export function buildComposeStepRule(
       }
     }
   }
-  if (excludeMatches.length > 0) {
+  const rawExcludeMatches = normalizeStringArray(step.excludeMatches ?? undefined) ?? [];
+  const rawExcludeAllMatches = normalizeStringArray(step.excludeAllMatches ?? undefined) ?? [];
+  for (const match of rawExcludeMatches) {
+    if (!matches.includes(match) && !excludeMatches.includes(match)) {
+      excludeMatches.push(match);
+    }
+  }
+  if (rawExcludeAllMatches.length > 0) {
+    if (excludeMatches.length > 0) {
+      rule.excludeMatches = excludeMatches;
+    }
+    rule.excludeAllMatches = [...new Set(rawExcludeAllMatches)];
+  } else if (excludeMatches.length > 0) {
     if (step.excludeMode === "all") {
       rule.excludeAllMatches = excludeMatches;
     } else {
@@ -333,7 +345,9 @@ export function buildComposeStepRule(
     if (typeof step.matchAnyApp === "boolean") globalRule.matchAnyApp = step.matchAnyApp;
     if (typeof step.matchLauncher === "boolean") globalRule.matchLauncher = step.matchLauncher;
     if (typeof step.matchSystemApp === "boolean") globalRule.matchSystemApp = step.matchSystemApp;
-    const globalApps = normalizeGlobalApps(step.apps);
+    // 官方 RawGlobalRuleApp 没有 enable 字段（只有 RawGlobalApp 才有），
+    // 规则级 apps 去掉 enable，避免 GKD 静默忽略造成“以为已禁用”的误解。
+    const globalApps = normalizeGlobalApps(step.apps)?.map(({ enable: _enable, ...rest }) => rest);
     if (globalApps) globalRule.apps = globalApps;
   }
 

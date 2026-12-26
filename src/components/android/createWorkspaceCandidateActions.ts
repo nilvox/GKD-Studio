@@ -1,16 +1,12 @@
 import { debugLog } from "../../lib/debugLog";
 import { pickExistingNode, pickNodeAtPoint } from "../../lib/nodePicker";
 import { filterAiSessionsByMode } from "../../lib/inlineRuleTesting";
-import { composeSwipeFromGkd } from "../../lib/androidLite/swipe";
 import { buildCandidates } from "../../lib/androidLite/candidates";
 import { controlKeyForPick, sessionMatchesCurrentAiContext } from "../../lib/androidLite/snapshot";
 import { nodeLabel } from "../../types/gkdSnapshot";
 import type { NormalizedSnapshotNode, NodePoint } from "../../types/gkdSnapshot";
 import type { SelectorCandidate } from "../../types/ruleDraft";
-import { createComposeStep } from "../../lib/ruleComposer";
-import { applyComposeDefaults } from "../../lib/composeDefaults";
-import { GKD_ACTION_VALUES } from "../../data/composeCapabilities";
-import type { ComposeStep } from "../../types/ruleComposer";
+import { createCandidateComposeStep } from "../../lib/candidateComposeStep";
 import type { WorkspaceScope } from "./actionScopeTypes";
 import type { AndroidLiteActions, WorkspaceActions } from "./actionContracts";
 
@@ -171,42 +167,11 @@ function openComposePanel(candidate: SelectorCandidate): void {
       actions.showMainTransient("无法确定该候选的点击节点，请先在截图上选点。");
       return;
     }
-    const created = createComposeStep(snapshot, targetNode.id, "step-1");
-    if (!created) {
+    const step = createCandidateComposeStep(snapshot, candidate, targetNode.id, "step-1");
+    if (!step) {
       actions.showMainTransient("该节点缺少可用属性，无法组装规则。");
       return;
     }
-    const step = created;
-    const rule = candidate.rule;
-    step.matchesOverride = rule.matches;
-    step.ruleName = candidate.title;
-    if (rule.action && GKD_ACTION_VALUES.has(rule.action)) {
-      step.action = rule.action as ComposeStep["action"];
-    } else {
-      step.action = created.action;
-    }
-    step.actionDelay = rule.actionDelay ?? null;
-    step.actionCd = rule.actionCd ?? null;
-    step.actionMaximum = rule.actionMaximum ?? null;
-    step.matchTime = rule.matchTime ?? null;
-    step.resetMatch = rule.resetMatch ?? "";
-    step.matchRoot = rule.matchRoot ?? null;
-    step.fastQuery = rule.fastQuery ?? null;
-    step.activityIds = Array.isArray(rule.activityIds)
-      ? rule.activityIds
-      : rule.activityIds
-        ? [rule.activityIds]
-        : [];
-    if (step.activityIds.length === 0 && snapshot.activityId) {
-      step.activityIds = [snapshot.activityId];
-    }
-    if (rule.position) step.position = rule.position;
-    if (rule.action === "swipe" && rule.swipeArg) {
-      step.swipeArg = composeSwipeFromGkd(rule.swipeArg, snapshot);
-      step.swipeArgOverride = rule.swipeArg;
-    }
-    // 候选字段设置完成后再套用“上次选择”，否则记住的动作/延迟会被候选默认值覆盖。
-    Object.assign(step, applyComposeDefaults(step));
     setComposePanel({ steps: [step], note: "来自候选：" + candidate.title });
   }
 

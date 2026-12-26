@@ -1,36 +1,64 @@
 # 更新日志
 
-## v0.3.3 — 2026-12-23
+## v0.3.3 — 2026-12-26
 
-范围：v0.3.2 之后的剩余大文件拆分、状态 hooks 迁移与回归验证。本次不改变主要用户界面和 122 个动作契约。
+范围：自 v0.3.2 以来的全部修复、更新/公告链路加固、界面交互修复、安全加严与模块化拆分。122 个动作契约与主要用户界面行为保持不变。
 
-### 工程与架构
+【更新与安装】
+• 更新公告识别 versionCode：目标版本已安装后不再弹窗、不再显示未读红点；点击更新前再次核对本机版本。
+• 强制更新公告仅在 versionCode、APK 地址与 64 位 SHA-256 齐全时不可关闭，缺失字段时保留关闭入口，避免弹窗锁死。
+• APK 下载支持取消，关闭面板自动取消；新增 10 分钟下载超时保护与原生任务清理，修复下载可能永久挂起。
+• 更新清单任一镜像返回坏 JSON 或校验失败时继续尝试下一个源，全部失败才报错。
+• 下载严格校验 HTTPS 域名白名单、禁止 URL 凭据、逐跳校验重定向、限制 APK ≤128 MiB、校验 SHA-256，失败或取消时清理残留文件。
+• 安装前校验 APK 包名与签名证书必须与本机应用一致；FileProvider 使用规范路径，防止同前缀目录和符号链接穿越。
+• 原生 HTTP 桥改为按字节读取并保留原始换行，响应体限制 16 MiB；非 GET 请求不再自动重试。
 
-- `createAiActions.ts` 从 1,834 行降至 21 行组合根，拆成 `createAiTestingActions`、`createAiConfigActions`、`createAiSessionActions`、`createAiCandidateActions`、`createAiRunActions` 五个模块，最大 452 行。
-- `createWorkspaceActions.ts` 从 1,605 行降至 19 行组合根，拆成 `createWorkspaceSnapshotActions`、`createWorkspaceCandidateActions`、`createWorkspaceSwipeActions`、`createWorkspaceFlowActions` 四个模块，最大 510 行。
-- `AndroidShellView.tsx` 从 1,642 行降至 494 行，拆出 `AndroidShellHomeView`、`AndroidShellWorkspaceView`、`AndroidShellOverlays` 三个视图组件；`AndroidShellViewProps` 抽到独立 `shellViewProps.ts`，消除组件间循环依赖。
-- `AndroidLiteApp.tsx` 从 1,432 行降至 1,214 行，状态迁移到 `useAndroidShellState`、`useAndroidConnectionState`、`useAndroidAiState`、`useAndroidWorkspaceState` 四个 hooks。
-- 跨模块动作调用统一经由组合后的动作契约对象分发；没有新增全局状态或隐式依赖。
+【规则校验与 GKD 兼容】
+• 规则级 enable 不再被当作禁用（官方仅规则组 enable 生效），修复静态验靶误报与指纹漂移。
+• 选择器 AST 对齐官方：修复 $ 被误当作标识符、空白祖先语义、关系符空白要求、类型名/标识符字符、整数字面量范围、字符串转义与序列化。
+• 滑动坐标表达式使用官方语义求值，支持 random、百分比、括号并基于节点 bounds；按压无位移回退默认上滑 60%。
+• 校验支持 scopeKeys 标量与数组、自引用拒绝、跨组 preKeys/actionCdKey/actionMaximumKey 引用检查与闭包成环检测；同名组规则合并而非覆盖。
+• 字段白名单对齐：position 仅对 clickCenter/longClickCenter 生效并给出警告；null 字段按继承处理；移除规则级 enable 与全局 cd/delay 别名；补充订阅 URL、分类 desc 校验；仅含 globalGroups 的订阅与单对象 app.groups 合法。
+• 组装单动作规则时，如存在 actionCdKey/actionMaximumKey 则保留 rule.key，避免悬空引用。
+• 流程草稿显式 preKeys 全部被过滤时回退为顺序串联，并清理候选遗留 preKeys。
+• ZIP 快照只识别 snapshot.json 与 screenshot.*，避免误选 manifest.json 或预览图；导入失败/取消回收 Blob URL。
 
-### 回归检查
+【AI 与规则工作区】
+• 修复 AI 配置 Temperature/Top P/Timeout 输入被即时钳位（如输入 1 变成 5000、小数点被打断）。
+• 从 AI 候选进入组装时完整保留候选的排除匹配器、preKeys、actionCdKey/actionMaximumKey、延迟、优先级、版本、全局作用域等字段，不再被上次手动默认值覆盖。
+• AI 网络重试只匹配明确的 HTTP 5xx 表达，含“返回 500 字”的普通文本不再触发重试。
+• 修复 AI 操作进行中状态残留；连续复制时成功提示计时器不再互相覆盖。
+• 剪贴板复制以原生返回值为准，失败自动回退并最终报错，不再“假成功”。
+• 调试日志过滤损坏条目，避免报告导出崩溃。
+• 复制规则面板：partial 校验结果不再阻止复制并显示提示；触发节点候选过滤空属性节点；删除步骤二次确认；步骤更新使用最新状态；滚动仅限面板内部；复制按钮防重复点击；首帧不再透明闪烁。
 
-- 逐函数比对确认 45 个 AI 动作和 48 个 Workspace 动作的函数体与拆分前一致（仅将跨模块直接调用改为 `actions.*`）。
-- 逐行比对确认首页、工作区、弹层三个视图区块的 JSX 全部迁移，无遗漏行。
-- 选择器 AST、候选文本、动作组合和模块加载等原有测试全部通过。
+【界面与交互】
+• 修复 Android 返回键顺序：先关闭选择面板/模型选择器，再关闭反馈、引导、更新、公告等浮层，最后才回到首页；浏览器历史返回与浮层状态一致。
+• 多层弹层共享隔离：统一滚动锁、Esc 只由最顶层响应、恢复焦点、保留滚动位置，关闭动画结束才归还焦点。
+• 修复组件拆分后选择器、复制面板、条件编辑器、反馈面板样式丢失；启动兜底提示在 App 挂载后自动移除。
 
-### 验证
+【安全与隐私】
+• WebView 改由固定 HTTPS 来源 appassets.androidplatform.net 加载打包资源，禁用 file/content 访问与跨文件访问，拦截非受信导航与危险 scheme。
+• JS Bridge 增加来源信任校验；原生 UI 偏好 key 白名单；发布版关闭 WebView 远程调试。
+• 桥接 HTTP 校验 URL：拒绝 userinfo，只允许 HTTPS 与 loopback/私网 HTTP，阻止公网域名混入。
+• 页面新增 CSP，限制脚本、样式、图片与连接来源，禁用 frame/object/base/form-action。
+• 公告后台移除硬编码默认密码，使用 scrypt 加盐哈希与 timingSafeEqual；登录限流、会话 TTL、登出接口、默认只监听 127.0.0.1、按允许来源 CORS。
+• 公告后台写文件改临时文件+原子重命名，公告 ID 加随机后缀；执行 git 改用 execFile 并加超时，消除命令注入风险。
+• 反馈服务限流器改为 LRU 清理、同步 SQLite/哈希操作移入线程池、删除反馈改为事务先提交再删文件、拒绝 Origin: null。
 
-- TypeScript：通过。
-- Vitest：76 个测试文件、768 项全部通过。
-- 架构检查：171 个生产模块、717 条内部依赖，无循环依赖。
-- UI 静态护栏、Chromium 74 兼容检查、Vite 生产构建：通过。
-- Android Release 构建与 APK 签名校验：见对应发布记录。
+【工程与架构】
+• 继续拆分 AI/Workspace 动作、主壳、复制面板、截图与配置弹窗等大模块，拆出共享纯模块与控制器 hooks；122 个动作契约与主要界面行为保持不变。
+• 新增/扩展回归测试：选择器 AST、GKD 校验、候选组装、更新与公告、返回键、剪贴板、日志、ZIP 导入、后台接口等；测试 80 个文件 / 798 项全部通过。
+• 本地 TypeScript、架构检查（329 个生产模块、1266 条内部依赖、无循环依赖）、UI 静态护栏通过；APK 由 GitHub Actions 自动构建、签名并发布。
+• 真机交互与更新流程尚未实测。
 
-### 已知限制
 
-- 真机交互、Android WebView 运行时与实际更新流程尚未在本轮重新实测。
-- `aiModel.ts`、`CopyRulePanel.tsx` 等历史大文件不在本次拆分范围。
+### 模块化拆分明细
 
+- `createAiActions.ts` 拆为 Testing / Config / Session / Candidate / Run 五个模块；`createWorkspaceActions.ts` 拆为 Snapshot / Candidate / Swipe / Flow 四个模块。
+- `AndroidShellView.tsx` 拆为首页、工作区、弹层三个视图组件与独立 Props 模块；`AndroidLiteApp.tsx` 状态迁入 Shell / Connection / AI / Workspace 等独立 hooks。
+- 复制规则面板拆出 Header / AddNode / Meta / Preview / Scope / Steps / StepItem / TriggerPicker / Footer 等子视图与控制器 hooks；AI 配置弹窗、截图画布、截图测试与多个 lib 大模块继续细分为组合根与子模块。
+- 新增共享纯模块：`candidateComposeStep`、`composeValidation`、`candidateFeedback`、`inlineTestStatusLabels`、`promptScenarioInfo`、`overlayIsolation`；新增 UI 护栏检查 CSS 入口是否被生产模块导入。
 
 ## v0.3.2 — 2026-12-23
 

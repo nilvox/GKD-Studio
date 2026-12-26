@@ -10,8 +10,11 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -32,6 +35,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
@@ -44,17 +48,26 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Iterator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -66,8 +79,17 @@ import java.util.concurrent.atomic.AtomicReference;
 public class MainActivity extends Activity {
     /** WebView 文件选择的请求码；结果在 onActivityResult 里交回 input 元素。 */
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
-    private static final String APP_ENTRY_URL = "file:///android_asset/index.html#android";
+    private static final String APP_ASSET_HOST = "appassets.androidplatform.net";
+    private static final String APP_ORIGIN = "https://" + APP_ASSET_HOST;
+    private static final String APP_ENTRY_URL = APP_ORIGIN + "/index.html#android";
+    /**
+     * JavaScript bridge 方法运行在 JavaBridge 线程，不能从该线程调用
+     * WebView.getUrl() 等 UI 线程方法。来源状态只在 WebView 回调线程更新，
+     * bridge 只读取这个缓存值。
+     */
+    private static volatile boolean appOriginTrusted = false;
     private static final long RENDER_CRASH_WINDOW_MS = 30_000L;
+    private static final long MAX_APK_BYTES = 128L * 1024L * 1024L;
     private static volatile MainActivity cliInstance;
 
     private WebView webView;
@@ -178,10 +200,13 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        // 本地页面只从打包 asset 加载，不开放 file:// 页面跨源读取其他文件。
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        // 页面从 https://appassets.androidplatform.net 加载，用户配置的局域网
+        // AI / GKD 服务可能是 http://192.168.x.x；放行混合内容以恢复局域网连接。
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // 固定 100% 缩放，避免旧版 WebView 双指/双击放大后整页被裁切。
         settings.setSupportZoom(false);
@@ -192,9 +217,9 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(false);
         webView.setInitialScale(100);
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
-            WebView.setWebContentsDebuggingEnabled(true);
-        }
+        // 仅调试构建允许 WebView 远程调试；发布包不再暴露调试端口。
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        WebView.setWebContentsDebuggingEnabled(debuggable);
         webView.setWebViewClient(createAppWebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -212,6 +237,7 @@ public class MainActivity extends Activity {
 
     private void loadAppEntryUrl() {
         if (webView != null && !isFinishing() && !isDestroyed()) {
+            appOriginTrusted = false;
             webView.loadUrl(APP_ENTRY_URL);
         }
     }
@@ -219,13 +245,37 @@ public class MainActivity extends Activity {
     private WebViewClient createAppWebViewClient() {
         return new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(
+                WebView view,
+                WebResourceRequest request
+            ) {
+                return serveAppAsset(request != null ? request.getUrl() : null);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return serveAppAsset(url != null ? Uri.parse(url) : null);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return openHttpUriInBrowser(request != null ? request.getUrl() : null);
+                return interceptNavigation(request != null ? request.getUrl() : null);
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return openHttpUriInBrowser(url != null ? Uri.parse(url) : null);
+                return interceptNavigation(url != null ? Uri.parse(url) : null);
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                appOriginTrusted = isTrustedAppUrl(url);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                appOriginTrusted = isTrustedAppUrl(url);
             }
 
             @Override
@@ -239,10 +289,115 @@ public class MainActivity extends Activity {
         };
     }
 
+    private boolean isAppAssetUri(Uri uri) {
+        if (uri == null) return false;
+        return "https".equalsIgnoreCase(uri.getScheme())
+            && APP_ASSET_HOST.equalsIgnoreCase(uri.getHost())
+            && isSafeAssetPath(uri.getPath());
+    }
+
+    private boolean isTrustedAppUrl(String url) {
+        return url != null && url.startsWith(APP_ORIGIN + "/");
+    }
+
+    private boolean isSafeAssetPath(String rawPath) {
+        if (rawPath == null || rawPath.indexOf('\\') >= 0 || rawPath.indexOf('\0') >= 0) {
+            return false;
+        }
+        String path = rawPath.startsWith("/") ? rawPath.substring(1) : rawPath;
+        if (path.isEmpty()) return true;
+        for (String segment : path.split("/", -1)) {
+            if ("..".equals(segment) || ".".equals(segment)) return false;
+        }
+        return !path.startsWith("/");
+    }
+
+    /**
+     * 用固定 https 来源提供打包 assets，替代 file:// 页面。
+     * 这样关闭 file URL 跨源/文件访问后，Vite 的模块脚本和样式仍能正常加载。
+     */
+    private WebResourceResponse serveAppAsset(Uri uri) {
+        if (!isAppAssetUri(uri)) return null;
+        String rawPath = uri.getPath();
+        String path = rawPath == null || rawPath.isEmpty() || "/".equals(rawPath)
+            ? "index.html"
+            : (rawPath.startsWith("/") ? rawPath.substring(1) : rawPath);
+        if (!isSafeAssetPath("/" + path)) {
+            return textResponse(403, "Forbidden");
+        }
+        try {
+            InputStream stream = getAssets().open(path);
+            String mime = assetMimeType(path);
+            String encoding = mime.startsWith("text/")
+                || mime.equals("application/javascript")
+                || mime.equals("application/json")
+                || mime.equals("image/svg+xml")
+                ? "utf-8"
+                : null;
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-cache");
+            return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
+        } catch (IOException cause) {
+            return textResponse(404, "Not Found");
+        }
+    }
+
+    private WebResourceResponse textResponse(int status, String message) {
+        byte[] body = message.getBytes(StandardCharsets.UTF_8);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            status,
+            status == 200 ? "OK" : message,
+            headers,
+            new ByteArrayInputStream(body)
+        );
+    }
+
+    private String assetMimeType(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".woff")) return "font/woff";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        String guessed = URLConnection.guessContentTypeFromName(path);
+        return guessed != null ? guessed : "application/octet-stream";
+    }
+
     /**
      * App 的 WebView 只承载本地页面。所有 http/https 导航都交给系统浏览器，
      * 避免外部 GitHub 页面覆盖 App 且无法返回。
      */
+    /**
+     * 拦截非法 scheme 导航：http(s) 交给系统浏览器，仅允许继续加载打包的
+     * file:///android_asset/ 页面与 about:blank；其他 scheme（intent、content、
+     * javascript 等）一律阻止。
+     */
+    private boolean interceptNavigation(Uri uri) {
+        if (uri == null) return true;
+        String scheme = uri.getScheme();
+        if (scheme == null) return true;
+        if (isAppAssetUri(uri)) return false;
+        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            openHttpUriInBrowser(uri);
+            return true;
+        }
+        if ("file".equalsIgnoreCase(scheme)) {
+            String path = uri.getPath();
+            return !(path != null && path.startsWith("/android_asset/"));
+        }
+        if ("about".equalsIgnoreCase(scheme)) return false;
+        return true;
+    }
+
     private boolean openHttpUriInBrowser(Uri uri) {
         if (uri == null) return false;
         String scheme = uri.getScheme();
@@ -250,7 +405,7 @@ public class MainActivity extends Activity {
             return false;
         }
         String host = uri.getHost();
-        if (host == null || host.isEmpty()) return false;
+        if (host == null || host.isEmpty()) return true;
         launchExternalBrowser(uri);
         return true;
     }
@@ -466,6 +621,7 @@ public class MainActivity extends Activity {
 
     private void releaseWebView() {
         jsCanHandleBack = false;
+        appOriginTrusted = false;
         if (androidBridge != null) {
             androidBridge.close();
             androidBridge = null;
@@ -769,11 +925,25 @@ public class MainActivity extends Activity {
     }
 
     public static class AndroidBridge {
+        private static final class DownloadHandle {
+            volatile boolean cancelled = false;
+            volatile HttpURLConnection connection = null;
+
+            void cancel() {
+                cancelled = true;
+                HttpURLConnection active = connection;
+                if (active != null) {
+                    active.disconnect();
+                }
+            }
+        }
+
         private final Context context;
         private final WebView webView;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private final ExecutorService networkExecutor = Executors.newCachedThreadPool();
         private final ScheduledExecutorService timeoutExecutor = Executors.newScheduledThreadPool(1);
+        private final ConcurrentHashMap<String, DownloadHandle> activeDownloads = new ConcurrentHashMap<>();
         private volatile boolean closed = false;
 
         AndroidBridge(Context context) {
@@ -788,6 +958,10 @@ public class MainActivity extends Activity {
 
         void close() {
             closed = true;
+            for (DownloadHandle handle : activeDownloads.values()) {
+                handle.cancel();
+            }
+            activeDownloads.clear();
             networkExecutor.shutdownNow();
             timeoutExecutor.shutdownNow();
             mainHandler.removeCallbacksAndMessages(null);
@@ -823,21 +997,25 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getFeedbackDiagnostics() {
+            if (context == null || !isTrustedOrigin()) return "";
             return FeedbackDiagnostics.getDiagnosticsJson(context);
         }
 
         @JavascriptInterface
         public String getWebViewCompatInfo() {
+            if (context == null || !isTrustedOrigin()) return "";
             return MainActivity.detectWebViewVersion(context).toJson();
         }
 
         @JavascriptInterface
         public boolean isSystemDarkMode() {
+            if (context == null || !isTrustedOrigin()) return false;
             return MainActivity.isSystemDarkMode(context);
         }
 
         @JavascriptInterface
         public String getDynamicColors() {
+            if (context == null || !isTrustedOrigin()) return "{}";
             return MainActivity.readDynamicColorsJson(context);
         }
 
@@ -848,7 +1026,7 @@ public class MainActivity extends Activity {
             boolean lightStatusIcons,
             boolean lightNavIcons
         ) {
-            if (!(context instanceof MainActivity)) return;
+            if (!(context instanceof MainActivity) || !isTrustedOrigin()) return;
             final MainActivity activity = (MainActivity) context;
             mainHandler.post(() -> activity.applySystemBarAppearance(
                 surfaceBgHex,
@@ -858,11 +1036,23 @@ public class MainActivity extends Activity {
             ));
         }
 
+        private boolean isTrustedOrigin() {
+            return appOriginTrusted;
+        }
+
+        private boolean isAllowedUiPrefKey(String key) {
+            if (key == null) return false;
+            String normalized = key.trim();
+            if (normalized.isEmpty() || normalized.length() > 128) return false;
+            return normalized.startsWith("gkd_appearance_")
+                || normalized.startsWith("gkd-rule-")
+                || normalized.startsWith("gkd-studio-");
+        }
+
         @JavascriptInterface
         public String getNativeUiPref(String key) {
-            if (context == null || key == null) return "";
+            if (context == null || !isTrustedOrigin() || !isAllowedUiPrefKey(key)) return "";
             String normalizedKey = key.trim();
-            if (normalizedKey.isEmpty()) return "";
             try {
                 SharedPreferences prefs = context.getSharedPreferences(
                     ThemeBridgeHelper.PREF_FILE_NAME,
@@ -877,9 +1067,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setNativeUiPref(String key, String value) {
-            if (context == null || key == null) return;
+            if (context == null || !isTrustedOrigin() || !isAllowedUiPrefKey(key)) return;
             String normalizedKey = key.trim();
-            if (normalizedKey.isEmpty()) return;
             try {
                 SharedPreferences prefs = context.getSharedPreferences(
                     ThemeBridgeHelper.PREF_FILE_NAME,
@@ -896,9 +1085,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void removeNativeUiPref(String key) {
-            if (context == null || key == null) return;
+            if (context == null || !isTrustedOrigin() || !isAllowedUiPrefKey(key)) return;
             String normalizedKey = key.trim();
-            if (normalizedKey.isEmpty()) return;
             try {
                 SharedPreferences prefs = context.getSharedPreferences(
                     ThemeBridgeHelper.PREF_FILE_NAME,
@@ -910,17 +1098,22 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void copyToClipboard(String text) {
-            ClipboardManager manager =
-                (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (manager != null) {
+        public boolean copyToClipboard(String text) {
+            if (context == null || !isTrustedOrigin() || text == null) return false;
+            try {
+                ClipboardManager manager =
+                    (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (manager == null) return false;
                 manager.setPrimaryClip(ClipData.newPlainText("GKD 规则工作室", text));
+                return true;
+            } catch (Exception cause) {
+                return false;
             }
         }
 
         @JavascriptInterface
         public void openExternalUrl(String url) {
-            if (url == null) return;
+            if (!isTrustedOrigin() || url == null) return;
             Uri uri = Uri.parse(url.trim());
             String host = uri.getHost();
             String scheme = uri.getScheme();
@@ -943,6 +1136,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openDouyinSearch() {
+            if (context == null || !isTrustedOrigin()) return;
             mainHandler.post(() -> {
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW,
@@ -951,15 +1145,19 @@ public class MainActivity extends Activity {
                     intent.addCategory(Intent.CATEGORY_BROWSABLE);
                     context.startActivity(intent);
                 } catch (Exception cause) {
-                    copyToClipboard("ooo35194");
-                    Toast.makeText(context, "未找到抖音，抖音号已复制", Toast.LENGTH_SHORT).show();
+                    boolean copied = copyToClipboard("ooo35194");
+                    Toast.makeText(
+                        context,
+                        copied ? "未找到抖音，抖音号已复制" : "未找到抖音，抖音号复制失败",
+                        Toast.LENGTH_SHORT
+                    ).show();
                 }
             });
         }
 
         @JavascriptInterface
         public void setBackVisible(boolean visible) {
-            if (closed) return;
+            if (closed || !isTrustedOrigin()) return;
             if (context instanceof MainActivity) {
                 ((MainActivity) context).jsCanHandleBack = visible;
             }
@@ -980,6 +1178,7 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public void saveFile(String fileName, String mimeType, String base64) {
+            if (!isTrustedOrigin()) return;
             final byte[] bytes;
             try {
                 bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
@@ -1056,6 +1255,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void getAppUpdateInfo(String requestId) {
+            if (!isTrustedOrigin()) {
+                emitResult(requestId, errorResult("非法页面来源", -1));
+                return;
+            }
             networkExecutor.execute(() -> {
                 try {
                     PackageInfo info = context
@@ -1083,6 +1286,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void canInstallApk(String requestId) {
+            if (!isTrustedOrigin()) {
+                emitResult(requestId, errorResult("非法页面来源", -1));
+                return;
+            }
             JSONObject result = new JSONObject();
             try {
                 result.put("ok", true);
@@ -1095,7 +1302,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openInstallSettings() {
-            if (Build.VERSION.SDK_INT < 26) return;
+            if (!isTrustedOrigin() || Build.VERSION.SDK_INT < 26) return;
             try {
                 Intent intent = new Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -1120,17 +1327,38 @@ public class MainActivity extends Activity {
             String expectedSha256,
             String fileName
         ) {
+            if (!isTrustedOrigin()) {
+                emitResult(requestId, errorResult("非法页面来源", -1));
+                return;
+            }
+            final String normalizedSha = expectedSha256 == null
+                ? ""
+                : expectedSha256.trim().toLowerCase(Locale.ROOT);
+            if (!normalizedSha.matches("^[a-f0-9]{64}$")) {
+                emitResult(requestId, errorResult("缺少有效的 sha256，拒绝下载", -1));
+                return;
+            }
+            if (requestId == null || requestId.trim().isEmpty()) return;
+            final DownloadHandle handle = new DownloadHandle();
+            final DownloadHandle previous = activeDownloads.put(requestId, handle);
+            if (previous != null) previous.cancel();
+            if (closed || networkExecutor.isShutdown()) {
+                activeDownloads.remove(requestId, handle);
+                emitResult(requestId, errorResult("bridge closed", -1));
+                return;
+            }
             networkExecutor.execute(() -> {
                 String lastError = "没有可用的下载地址";
                 try {
                     JSONArray urls = new JSONArray(urlsJson);
                     if (urls.length() == 0) {
-                        emitResult(requestId, errorResult(lastError, -1));
+                        emitResult(requestId, errorResult("没有可用的下载地址", -1));
                         return;
                     }
-                    final String safeName = (fileName == null || fileName.trim().isEmpty())
-                        ? "gkd-rule-studio-update.apk"
-                        : fileName.trim().replace('\\', '_').replace('/', '_');
+                    String rawName = fileName == null ? "" : fileName.trim();
+                    rawName = rawName.replace('\\', '_').replace('/', '_');
+                    if (!rawName.endsWith(".apk")) rawName = "gkd-rule-studio-update.apk";
+                    final String safeName = rawName;
                     File dir = context.getExternalFilesDir(null);
                     if (dir == null) {
                         dir = context.getFilesDir();
@@ -1139,15 +1367,19 @@ public class MainActivity extends Activity {
                     //noinspection ResultOfMethodCallIgnored
                     target.delete();
                     for (int i = 0; i < urls.length(); i++) {
+                        if (handle.cancelled) {
+                            target.delete();
+                            emitResult(requestId, errorResult("下载已取消", -1));
+                            return;
+                        }
                         String urlValue = urls.optString(i);
                         try {
-                            long received = downloadFile(urlValue, target, requestId);
+                            if (!isAllowedDownloadUrl(urlValue)) {
+                                throw new Exception("下载地址不在允许的来源内");
+                            }
+                            long received = downloadFile(urlValue, target, requestId, handle);
                             String actualSha256 = sha256Of(target);
-                            if (
-                                expectedSha256 != null &&
-                                !expectedSha256.trim().isEmpty() &&
-                                !expectedSha256.trim().equalsIgnoreCase(actualSha256)
-                            ) {
+                            if (!normalizedSha.equalsIgnoreCase(actualSha256)) {
                                 //noinspection ResultOfMethodCallIgnored
                                 target.delete();
                                 emitResult(
@@ -1164,28 +1396,70 @@ public class MainActivity extends Activity {
                             emitResult(requestId, result);
                             return;
                         } catch (Exception cause) {
+                            //noinspection ResultOfMethodCallIgnored
+                            target.delete();
+                            if (handle.cancelled) {
+                                emitResult(requestId, errorResult("下载已取消", -1));
+                                return;
+                            }
                             // 网络类失败换下一个镜像;哈希不匹配已在上方直接返回
                             lastError = cause.getMessage() == null
                                 ? "下载失败（第 " + (i + 1) + " 个地址）"
                                 : cause.getMessage();
                         }
                     }
+                    //noinspection ResultOfMethodCallIgnored
+                    target.delete();
                     emitResult(requestId, errorResult(lastError, -1));
                 } catch (Exception cause) {
                     emitResult(
                         requestId,
                         errorResult(cause.getMessage() == null ? "下载失败" : cause.getMessage(), -1)
                     );
+                } finally {
+                    activeDownloads.remove(requestId, handle);
                 }
             });
         }
 
         @JavascriptInterface
+        public void cancelDownload(String requestId) {
+            if (!isTrustedOrigin() || requestId == null) return;
+            DownloadHandle handle = activeDownloads.get(requestId);
+            if (handle != null) handle.cancel();
+        }
+
+        @JavascriptInterface
         public void installApk(String requestId, String filePath) {
+            if (!isTrustedOrigin()) {
+                emitResult(requestId, errorResult("非法页面来源", -1));
+                return;
+            }
             try {
-                File file = new File(filePath);
+                if (filePath == null || filePath.trim().isEmpty()) {
+                    emitResult(requestId, errorResult("安装包路径为空", -1));
+                    return;
+                }
+                File dir = context.getExternalFilesDir(null);
+                if (dir == null) dir = context.getFilesDir();
+                String allowedPrefix = dir.getCanonicalPath() + File.separator;
+                File file = new File(filePath).getCanonicalFile();
+                String canonicalPath = file.getCanonicalPath();
+                if (!canonicalPath.startsWith(allowedPrefix)
+                        || !canonicalPath.endsWith(".apk")
+                        || !file.isFile()) {
+                    emitResult(requestId, errorResult("拒绝安装应用目录之外的安装包", -1));
+                    return;
+                }
                 if (!file.exists()) {
                     emitResult(requestId, errorResult("安装包不存在", -1));
+                    return;
+                }
+                if (!hasTrustedUpdateSigner(file)) {
+                    emitResult(
+                        requestId,
+                        errorResult("安装包签名或包名与本应用不一致，已拒绝安装", -1)
+                    );
                     return;
                 }
                 if (!canInstallPackage()) {
@@ -1215,46 +1489,190 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 下载 URL 到 target（覆盖写入），边下边发进度，返回实际写入字节数。 */
-        private long downloadFile(String urlValue, File target, String requestId)
-            throws Exception {
-            HttpURLConnection connection = (HttpURLConnection) new URL(urlValue).openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(60000);
-            connection.setRequestMethod("GET");
-            int status = connection.getResponseCode();
-            if (status < 200 || status >= 300) {
-                connection.disconnect();
-                throw new Exception("下载失败：HTTP " + status);
+        /**
+         * 安装前校验 APK 的包名与签名证书。信任锚固定在当前已安装应用的签名上，
+         * 与远端清单中的 URL、sha256 无关，防止被篡改的清单指向其他签名的安装包。
+         */
+        private boolean hasTrustedUpdateSigner(File file) {
+            try {
+                PackageManager pm = context.getPackageManager();
+                int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+                PackageInfo archive = pm.getPackageArchiveInfo(
+                    file.getAbsolutePath(),
+                    flags
+                );
+                if (archive == null || !context.getPackageName().equals(archive.packageName)) {
+                    return false;
+                }
+                PackageInfo installed = pm.getPackageInfo(
+                    context.getPackageName(),
+                    flags
+                );
+                Set<String> archiveDigests = signatureDigests(archive);
+                Set<String> installedDigests = signatureDigests(installed);
+                return !archiveDigests.isEmpty() && archiveDigests.equals(installedDigests);
+            } catch (Exception cause) {
+                return false;
             }
-            long total = Math.max(0, connection.getContentLengthLong());
-            long received = 0;
-            long lastEmitAt = 0;
-            try (
-                InputStream input = new BufferedInputStream(connection.getInputStream());
-                OutputStream output = new FileOutputStream(target)
-            ) {
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, count);
-                    received += count;
-                    long now = System.currentTimeMillis();
-                    if (now - lastEmitAt >= 250 || received >= total) {
-                        lastEmitAt = now;
-                        emitProgress(requestId, total, received);
+        }
+
+        private static Set<String> signatureDigests(PackageInfo info) {
+            if (Build.VERSION.SDK_INT >= 28) {
+                return Api28Signer.digests(info);
+            }
+            Set<String> result = new HashSet<>();
+            Signature[] signatures = info == null ? null : info.signatures;
+            collectSignatureDigests(signatures, result);
+            return result;
+        }
+
+        @SuppressWarnings("deprecation")
+        private static void collectSignatureDigests(
+            Signature[] signatures,
+            Set<String> result
+        ) {
+            if (signatures == null) return;
+            for (Signature signature : signatures) {
+                if (signature == null) continue;
+                try {
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    byte[] hash = digest.digest(signature.toByteArray());
+                    StringBuilder hex = new StringBuilder(hash.length * 2);
+                    for (byte value : hash) {
+                        hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+                    }
+                    result.add(hex.toString());
+                } catch (Exception ignored) {
+                    // 单个证书解析失败视为集合不完整；空集合会被上层拒绝。
+                }
+            }
+        }
+
+        /** API 28+ 的新签名接口，隔离到独立内部类，避免旧系统加载新类型。 */
+        private static final class Api28Signer {
+            @SuppressWarnings("deprecation")
+            static Set<String> digests(PackageInfo info) {
+                Set<String> result = new HashSet<>();
+                SigningInfo signingInfo = info == null ? null : info.signingInfo;
+                if (signingInfo == null) return result;
+                Signature[] signatures = signingInfo.hasMultipleSigners()
+                    ? signingInfo.getApkContentsSigners()
+                    : signingInfo.getSigningCertificateHistory();
+                collectSignatureDigests(signatures, result);
+                return result;
+            }
+        }
+
+        /** 下载 URL 到 target（覆盖写入），边下边发进度，返回实际写入字节数。 */
+        private long downloadFile(
+            String urlValue,
+            File target,
+            String requestId,
+            DownloadHandle handle
+        )
+            throws Exception {
+            URL currentUrl = validateDownloadUrl(urlValue);
+            HttpURLConnection connection = null;
+            try {
+                for (int redirects = 0; ; redirects++) {
+                    if (redirects > 5) throw new Exception("下载失败：重定向次数过多");
+                    if (handle.cancelled) throw new Exception("下载已取消");
+                    connection = (HttpURLConnection) currentUrl.openConnection();
+                    handle.connection = connection;
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setConnectTimeout(20000);
+                    connection.setReadTimeout(60000);
+                    connection.setRequestMethod("GET");
+                    int status = connection.getResponseCode();
+                    if (status >= 300 && status < 400) {
+                        String location = connection.getHeaderField("Location");
+                        connection.disconnect();
+                        connection = null;
+                        handle.connection = null;
+                        if (location == null || location.trim().isEmpty()) {
+                            throw new Exception("下载失败：重定向缺少目标地址");
+                        }
+                        currentUrl = validateDownloadUrl(new URL(currentUrl, location).toString());
+                        continue;
+                    }
+                    if (status < 200 || status >= 300) {
+                        throw new Exception("下载失败：HTTP " + status);
+                    }
+                    break;
+                }
+                long total;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    total = Math.max(0, connection.getContentLengthLong());
+                } else {
+                    total = Math.max(0, (long) connection.getContentLength());
+                }
+                if (total > MAX_APK_BYTES) {
+                    throw new Exception("安装包超过大小上限");
+                }
+                long received = 0;
+                long lastEmitAt = 0;
+                try (
+                    InputStream input = new BufferedInputStream(connection.getInputStream());
+                    OutputStream output = new FileOutputStream(target)
+                ) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        if (handle.cancelled) throw new Exception("下载已取消");
+                        received += count;
+                        if (received > MAX_APK_BYTES) {
+                            throw new Exception("安装包超过大小上限");
+                        }
+                        output.write(buffer, 0, count);
+                        long now = System.currentTimeMillis();
+                        if (now - lastEmitAt >= 250 || received >= total) {
+                            lastEmitAt = now;
+                            emitProgress(requestId, total, received);
+                        }
                     }
                 }
+                if (total > 0 && received != total) {
+                    throw new Exception(
+                        "下载中断：已接收 " + received + "/" + total + " 字节"
+                    );
+                }
+                return received;
             } finally {
-                connection.disconnect();
+                if (connection != null) connection.disconnect();
+                handle.connection = null;
             }
-            if (total > 0 && received != total) {
-                //noinspection ResultOfMethodCallIgnored
-                target.delete();
-                throw new Exception("下载中断：已接收 " + received + "/" + total + " 字节");
+        }
+
+        private boolean isAllowedDownloadHost(String host) {
+            if (host == null) return false;
+            String h = host.toLowerCase(Locale.ROOT);
+            if (h.equals("github.com") || h.endsWith(".githubusercontent.com")) return true;
+            return h.equals("ghproxy.net") || h.endsWith(".ghproxy.net")
+                || h.equals("gh-proxy.com") || h.endsWith(".gh-proxy.com")
+                || h.equals("ghfast.top") || h.endsWith(".ghfast.top");
+        }
+
+        private boolean isAllowedDownloadUrl(String urlValue) {
+            try {
+                validateDownloadUrl(urlValue);
+                return true;
+            } catch (Exception cause) {
+                return false;
             }
-            return received;
+        }
+
+        private URL validateDownloadUrl(String urlValue) throws Exception {
+            if (urlValue == null) throw new Exception("下载地址为空");
+            URL url = new URL(urlValue.trim());
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new Exception("仅允许 https 下载地址");
+            }
+            if (url.getUserInfo() != null || !isAllowedDownloadHost(url.getHost())) {
+                throw new Exception("下载地址域名不在白名单内");
+            }
+            return url;
         }
 
         private String sha256Of(File file) throws Exception {
@@ -1319,6 +1737,15 @@ public class MainActivity extends Activity {
             String bodyJson,
             int timeoutMs
         ) {
+            if (!isTrustedOrigin()) {
+                emitResult(requestId, errorResult("非法页面来源", -1));
+                return;
+            }
+            String urlError = validateBridgeUrl(url);
+            if (urlError != null) {
+                emitResult(requestId, errorResult(urlError, -1));
+                return;
+            }
             if (closed || networkExecutor.isShutdown() || timeoutExecutor.isShutdown()) {
                 emitResult(requestId, errorResult("bridge closed", -1));
                 return;
@@ -1353,7 +1780,9 @@ public class MainActivity extends Activity {
                             activeConnection
                         );
                     } catch (Exception firstCause) {
-                        if (!BridgeHttpHelper.isRetriableNetworkAbort(firstCause) || completed.get()) {
+                        if (!"GET".equalsIgnoreCase(method)
+                            || !BridgeHttpHelper.isRetriableNetworkAbort(firstCause)
+                            || completed.get()) {
                             throw firstCause;
                         }
                         // Reschedule the watchdog for the retry so it gets a full timeout window.
@@ -1392,6 +1821,59 @@ public class MainActivity extends Activity {
             if (future != null) {
                 future.cancel(false);
             }
+        }
+
+        private static String validateBridgeUrl(String urlValue) {
+            if (urlValue == null || urlValue.trim().isEmpty()) return "URL 为空";
+            try {
+                URL parsed = new URL(urlValue.trim());
+                if (parsed.getUserInfo() != null) return "URL 不允许包含凭据";
+                String host = parsed.getHost();
+                if (host == null || host.isEmpty()) return "URL 缺少主机";
+                String protocol = parsed.getProtocol().toLowerCase(Locale.ROOT);
+                if ("https".equals(protocol)) return null;
+                if ("http".equals(protocol)) {
+                    if (isLoopbackOrPrivateLanHost(host.toLowerCase(Locale.ROOT))) {
+                        return null;
+                    }
+                }
+                return "仅支持 https 请求（本机或局域网地址可用 http）";
+            } catch (Exception cause) {
+                return "URL 格式无效";
+            }
+        }
+
+        private static boolean isLoopbackOrPrivateLanHost(String host) {
+            if (host.equals("127.0.0.1") || host.equals("localhost")
+                    || host.equals("::1") || host.equals("[::1]")) {
+                return true;
+            }
+            String[] parts = host.split("\\.");
+            if (parts.length == 4 && parts[0].matches("\\d{1,3}")) {
+                int a;
+                int b;
+                try {
+                    a = Integer.parseInt(parts[0]);
+                    b = Integer.parseInt(parts[1]);
+                    for (String part : parts) {
+                        int n = Integer.parseInt(part);
+                        if (n < 0 || n > 255) return false;
+                    }
+                } catch (NumberFormatException ignored) {
+                    return false;
+                }
+                return a == 10
+                        || (a == 172 && b >= 16 && b <= 31)
+                        || (a == 192 && b == 168)
+                        || (a == 169 && b == 254);
+            }
+            String h = host.startsWith("[") && host.endsWith("]")
+                    ? host.substring(1, host.length() - 1)
+                    : host;
+            // fc00::/7、fe80::/10 只对 IPv6 字面量成立；公网域名（如 fd.example.com）
+            // 不能仅凭前缀被当作私网，否则会放行明文 HTTP。
+            if (!h.contains(":")) return false;
+            return h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:");
         }
 
         private static Map<String, String> parseHeaders(String headersJson) throws Exception {

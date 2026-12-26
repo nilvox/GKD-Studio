@@ -8,19 +8,20 @@ export const COMPARISON_OPERATORS: readonly GkdComparisonOperator[] = [
 ];
 
 export function isWhitespace(char: string): boolean {
-  return /\s/.test(char);
+  // 官方选择器只把空格/制表/回车/换行视为空白。
+  return char === " " || char === "\t" || char === "\r" || char === "\n";
 }
 
 export function isIdentifierStart(char: string): boolean {
-  return /[A-Za-z_$]/.test(char);
+  return /[A-Za-z_]/.test(char);
 }
 
 export function isIdentifierPart(char: string): boolean {
-  return /[A-Za-z0-9_$]/.test(char);
+  return /[A-Za-z0-9_]/.test(char);
 }
 
 export function isTypePart(char: string): boolean {
-  return /[A-Za-z0-9_.$]/.test(char);
+  return /[A-Za-z0-9_.]/.test(char);
 }
 
 export class Scanner {
@@ -48,8 +49,13 @@ export class Scanner {
   }
 
   match(text: string): boolean {
+    const saved = this.pos;
     this.skipWhitespace();
-    if (!this.startsWith(text)) return false;
+    if (!this.startsWith(text)) {
+      // 匹配失败时不能吞掉空白：关系选择器/条件边界判断依赖原始位置。
+      this.pos = saved;
+      return false;
+    }
     this.pos += text.length;
     return true;
   }
@@ -70,10 +76,6 @@ export class Scanner {
     }
     this.pos += 1;
     while (!this.eof() && isIdentifierPart(this.peek())) this.pos += 1;
-    // `$=` is a comparison operator, not the tail of an identifier: text$="x".
-    if (this.pos > start && this.source[this.pos - 1] === "$" && this.source[this.pos] === "=") {
-      this.pos -= 1;
-    }
     return this.source.slice(start, this.pos);
   }
 
@@ -98,7 +100,6 @@ export class Scanner {
           case "r": value += "\r"; break;
           case "t": value += "\t"; break;
           case "b": value += "\b"; break;
-          case "f": value += "\f"; break;
           case "\\": value += "\\"; break;
           case "'": value += "'"; break;
           case '"': value += '"'; break;
@@ -118,8 +119,8 @@ export class Scanner {
             break;
           }
           default:
-            value += escaped;
-            break;
+            // 官方只接受 \\ \' \" \` \n \r \t \b \xHH \uHHHH。
+            throw new SelectorAstError(`非法的字符串转义 \\${escaped}`);
         }
         continue;
       }
@@ -136,7 +137,12 @@ export class Scanner {
     const start = this.pos;
     while (!this.eof() && /[0-9]/.test(this.peek())) this.pos += 1;
     if (start === this.pos) throw new SelectorAstError(`位置 ${this.pos + 1} 需要整数`);
-    return this.source.slice(start, this.pos);
+    const raw = this.source.slice(start, this.pos);
+    // 官方 readInt 拒绝前导零（如 01）和超出 32 位范围的整数。
+    if (raw.length > 1 && raw.startsWith("0")) {
+      throw new SelectorAstError(`非法整数 "${raw}"：不允许前导零`);
+    }
+    return raw;
   }
 }
 
@@ -154,7 +160,6 @@ export function readRelationOperator(scanner: Scanner): GkdRelationOperator | nu
 }
 
 export function readRangeIfPresent(scanner: Scanner): string {
-  scanner.skipWhitespace();
   if (scanner.eof()) return "";
   if (scanner.peek() === "(") {
     const start = scanner.pos;
@@ -171,7 +176,9 @@ export function readRangeIfPresent(scanner: Scanner): string {
     throw new SelectorAstError("关系数量括号未闭合");
   }
   const rest = scanner.source.slice(scanner.pos);
-  const match = /^(?:[+-]?(?:n|\d+n?)(?:[+-]\d+)?)(?=\s|$|@|\[|\*)/.exec(rest);
+  // 官方多项式简写不允许在括号外带前置符号（`A +-3 B`、`A >+3 B` 非法），
+  // 符号只能出现在括号内 monomial 里，如 `A +(+3) B`。
+  const match = /^(?:(?:n|\d+n?)(?:[+-]\d+)?)(?=\s|$|@|\[|\*)/.exec(rest);
   if (!match) return "";
   scanner.pos += match[0].length;
   return match[0];

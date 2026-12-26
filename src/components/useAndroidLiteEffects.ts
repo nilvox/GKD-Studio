@@ -1,9 +1,10 @@
 /** Split from AndroidLiteApp.tsx — behavior preserved; public API is re-exported by ./AndroidLiteApp. */
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { saveInlineTestingState, saveSnapshotWorkspaceMemory } from "../lib/androidLite/storage";
 import { closeAllAndroidOverlays, dismissPopStateTransientPicker, hasActiveAndroidOverlay } from "./androidOverlayBack";
 import { getResolvedAppearance, subscribeAppearance } from "../lib/appearance";
 import { fetchAnnouncement, getStoredLastReadId, hasUnreadAnnouncement, shouldShowAnnouncement } from "../lib/announcement";
+import { getAppVersionInfo } from "../lib/androidUpdater";
 import type { AndroidMainView } from "./android/workspaceTypes";
 import { useAndroidShellState } from "./android/useAndroidShellState";
 import { useAndroidConnectionState } from "./android/useAndroidConnectionState";
@@ -51,17 +52,13 @@ export function useAndroidLiteEffects(scope: AndroidLiteEffectsScope) {
     scroller.scrollTop = nextTop;
   }, [view]);
 
+  const overlayOpenRef = useRef(false);
+
   useEffect(() => {
     function handlePopState(event: PopStateEvent): void {
-      if (!pushedWorkspaceHistoryRef.current) return;
       if (event.state?.gkdFeedbackMaskEditorBase) return;
-      if (
-        dismissPopStateTransientPicker({
-          dismissSheetSelect: () => Boolean(sheetSelectRef.current?.dismiss()),
-          dismissAiModelPicker: () =>
-            Boolean(aiConfigDialogRef.current?.dismissModelPicker()),
-        })
-      ) {
+      const restoreHistoryState = () => {
+        if (!pushedWorkspaceHistoryRef.current) return;
         window.history.pushState(
           {
             ...(typeof window.history.state === "object" && window.history.state
@@ -73,8 +70,22 @@ export function useAndroidLiteEffects(scope: AndroidLiteEffectsScope) {
           window.location.href,
         );
         pushedWorkspaceHistoryRef.current = true;
+      };
+      if (
+        overlayOpenRef.current ||
+        dismissPopStateTransientPicker({
+          dismissSheetSelect: () => Boolean(sheetSelectRef.current?.dismiss()),
+          dismissAiModelPicker: () =>
+            Boolean(aiConfigDialogRef.current?.dismissModelPicker()),
+        })
+      ) {
+        // 浏览器历史返回也走与原生返回相同的 backHome，让任意最上层浮层先关闭，
+        // 而不是把整个工作区退回首页、留下浮层和底层画布错位。
+        window.__GkdAndroidBack?.();
+        restoreHistoryState();
         return;
       }
+      if (!pushedWorkspaceHistoryRef.current) return;
       if (event.state?.gkdRuleBuilderView === "library" && viewRef.current === "library") {
         changeMainView("library");
         return;
@@ -171,8 +182,11 @@ export function useAndroidLiteEffects(scope: AndroidLiteEffectsScope) {
       updatePanelOpen,
       announcementModalOpen,
     }) || Boolean(guideOpen || composePanel || nodeTreeOpen || snapshotImportOpen || localDeleteTarget);
+    overlayOpenRef.current = hasOverlay;
     window.GkdAndroidBridge?.setBackVisible?.(view !== "home" || hasOverlay);
-    window.__GkdAndroidBack = () => backHome();
+    window.__GkdAndroidBack = () => {
+      backHome();
+    };
     return () => {
       window.__GkdAndroidBack = undefined;
       window.GkdAndroidBridge?.setBackVisible?.(false);
@@ -246,12 +260,24 @@ export function useAndroidLiteEffects(scope: AndroidLiteEffectsScope) {
       try {
         const data = await fetchAnnouncement();
         if (cancelled || !data) return;
+        let currentVersionCode: number | undefined;
+        if (window.GkdAndroidBridge?.getAppUpdateInfo) {
+          try {
+            currentVersionCode = await Promise.race([
+              getAppVersionInfo().then((info) => info.versionCode),
+              new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), 500)),
+            ]);
+          } catch {
+            currentVersionCode = undefined;
+          }
+        }
+        if (cancelled) return;
         setAnnouncement(data);
         const lastRead = getStoredLastReadId();
-        const unread = hasUnreadAnnouncement(data, lastRead);
+        const unread = hasUnreadAnnouncement(data, lastRead, currentVersionCode);
         setHasUnreadAnnouncementDot(unread);
 
-        if (shouldShowAnnouncement(data, lastRead)) {
+        if (shouldShowAnnouncement(data, lastRead, currentVersionCode)) {
           setAnnouncementModalOpen(true);
         }
       } catch {

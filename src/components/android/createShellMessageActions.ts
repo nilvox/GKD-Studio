@@ -3,7 +3,7 @@ import { collectConfiguredSecrets } from "../../lib/debugLog";
 import { redactSecrets } from "../../lib/secretRedaction";
 
 export function createShellMessageActions(scope: ShellScope) {
-  const { MAIN_TRANSIENT_MS, aiConfig, aiMessageTimerRef, aiProfileStore, externalAiMessageTimerRef, mainMessageTimerRef, prolongedMainRef, setAiDebugLogs, setAiMessageState, setCopied, setExternalAiMessage, setMessage } = scope;
+  const { MAIN_TRANSIENT_MS, aiConfig, aiMessageTimerRef, aiProfileStore, copiedTimerRef, externalAiMessageTimerRef, mainMessageTimerRef, prolongedMainRef, setAiDebugLogs, setAiMessageState, setCopied, setExternalAiMessage, setMessage } = scope;
 
 function collectAiLogSecrets(extraSecrets?: readonly string[]): string[] {
     const values = [
@@ -121,8 +121,14 @@ function collectAiLogSecrets(extraSecrets?: readonly string[]): string[] {
   function markCopied(
     kind: "scene" | "rule" | "draft" | "flowDraft" | "flowPrompt",
   ) {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
     setCopied(kind);
-    window.setTimeout(() => setCopied(null), 1300);
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopied(null);
+    }, 1300);
   }
 
   return {

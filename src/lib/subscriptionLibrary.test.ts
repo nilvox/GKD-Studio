@@ -345,4 +345,21 @@ describe("global rule groups and categories", () => {
     });
     expect(generated.globalGroups).toHaveLength(1);
   });
+
+  it("accepts official flexible app.groups: single group object, omitted groups", () => {
+    const singleGroup = parseLibrarySubscription(JSON5.stringify({
+      id: 1, name: "订阅", version: 1,
+      apps: [{ id: "com.demo", groups: { key: 1, name: "g", rules: "A" } }],
+    }));
+    expect(Array.isArray(singleGroup.apps[0].groups)).toBe(true);
+    expect(singleGroup.apps[0].groups).toHaveLength(1);
+    expect(singleGroup.apps[0].groups[0]).toMatchObject({
+      key: 1, name: "g", rules: "A",
+    });
+
+    const noGroups = parseLibrarySubscription(JSON5.stringify({
+      id: 1, name: "订阅", version: 1, apps: [{ id: "com.demo" }],
+    }));
+    expect(noGroups.apps[0].groups).toEqual([]);
+  });
 });

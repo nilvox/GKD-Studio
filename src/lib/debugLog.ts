@@ -169,7 +169,13 @@ export function loadPersistedEntries(): DebugLogEntry[] {
     if (Array.isArray(parsed)) {
       const secrets = collectConfiguredSecrets();
       return parsed
-        .filter((item): item is DebugLogEntry => Boolean(item) && typeof item === "object")
+        .filter(
+          (item): item is DebugLogEntry =>
+            Boolean(item)
+            && typeof item === "object"
+            && typeof (item as DebugLogEntry).ts === "string"
+            && typeof (item as DebugLogEntry).category === "string",
+        )
         .map((entry) => redactDebugEntry(entry, secrets));
     }
   } catch {

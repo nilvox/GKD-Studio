@@ -1,27 +1,20 @@
-import type {
-  AiCandidateFeedback,
-} from "../lib/aiModel";
 import {
   classifyAuthoringFeedback,
   formatAuthoringFeedbackEvidence,
   LABELS,
   SWIPE_FEEDBACK_OPTIONS,
-  toLegacyFeedbackResult,
-  type AuthoringFeedbackCategory,
 } from "../lib/authoringFeedback";
+import {
+  type FailureFeedbackChoice,
+  type FailureFeedbackDraft,
+} from "../lib/candidateFeedback";
 import { GKD_SWIPE_TRAJECTORY_HINT } from "./AndroidAiShared";
 
-export type FailureFeedbackChoice = AuthoringFeedbackCategory;
-
-export interface FailureFeedbackDraft {
-  result: FailureFeedbackChoice;
-  note: string;
-  snapshotId?: number | string;
-  appId?: string;
-  staticValidation?: "unsatisfied" | "partial" | "satisfied" | "unknown";
-  diagnostics?: string[];
-  knownLimitations?: string[];
-}
+export {
+  toCandidateFeedback,
+  type FailureFeedbackChoice,
+  type FailureFeedbackDraft,
+} from "../lib/candidateFeedback";
 
 export interface FailureFeedbackPanelProps {
   feedback: FailureFeedbackDraft;
@@ -55,23 +48,6 @@ export function failureFeedbackResultValue(
   return CHOICES.some((choice) => choice.value === value)
     ? value as FailureFeedbackChoice
     : "other";
-}
-
-export function toCandidateFeedback(
-  candidate: AiCandidateFeedback["candidate"],
-  draft: FailureFeedbackDraft,
-): AiCandidateFeedback {
-  return {
-    candidate,
-    result: toLegacyFeedbackResult(draft.result),
-    category: draft.result,
-    note: draft.note,
-    snapshotId: draft.snapshotId,
-    appId: draft.appId,
-    staticValidation: draft.staticValidation,
-    diagnostics: draft.diagnostics,
-    knownLimitations: draft.knownLimitations,
-  };
 }
 
 export function FailureFeedbackPanel({

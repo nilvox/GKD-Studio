@@ -152,6 +152,18 @@ export function checkOptionalIntegerList(
   }
 }
 
+/** 官方数组字段：拒绝把标量数值当成数组的半接受。 */
+export function checkOptionalIntegerArray(
+  value: unknown,
+  path: string,
+  issues: GkdRuleValidationIssue[],
+): void {
+  if (value === undefined || value === null) return;
+  if (!Array.isArray(value) || !value.every((item) => Number.isSafeInteger(item))) {
+    issue(path, "必须是整数数组", "type", issues);
+  }
+}
+
 export function checkOptionalEnum(
   value: unknown,
   path: string,

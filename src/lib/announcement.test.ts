@@ -100,6 +100,19 @@ describe("announcement module", () => {
       const forcedNotice: Announcement = { ...sample, forced: true };
       expect(shouldShowAnnouncement(forcedNotice, "ann-001")).toBe(true);
     });
+
+    it("强制更新公告在目标版本已安装后不再弹出", () => {
+      const forcedUpdate: Announcement = {
+        ...sample,
+        type: "update",
+        forced: true,
+        versionCode: 30005,
+      };
+      expect(shouldShowAnnouncement(forcedUpdate, "ann-001", 30004)).toBe(true);
+      expect(shouldShowAnnouncement(forcedUpdate, "ann-001", 30005)).toBe(false);
+      expect(shouldShowAnnouncement(forcedUpdate, "ann-001", 30006)).toBe(false);
+      expect(shouldShowAnnouncement(forcedUpdate, "ann-001")).toBe(true);
+    });
   });
 
   describe("hasUnreadAnnouncement (小喇叭红点标记)", () => {

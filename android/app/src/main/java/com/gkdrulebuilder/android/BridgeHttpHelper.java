@@ -1,8 +1,8 @@
 package com.gkdrulebuilder.android;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class BridgeHttpHelper {
     public static final int MIN_TIMEOUT_MS = 5000;
     public static final int MAX_TIMEOUT_MS = 300000;
+    public static final int MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
     private BridgeHttpHelper() {}
 
@@ -120,16 +121,18 @@ public final class BridgeHttpHelper {
 
     static String readStream(InputStream stream) throws Exception {
         if (stream == null) return "";
-        StringBuilder builder = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(
-            new InputStreamReader(stream, StandardCharsets.UTF_8)
-        )) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                builder.append(line).append('\n');
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        int total = 0;
+        int count;
+        while ((count = stream.read(buffer)) != -1) {
+            total += count;
+            if (total > MAX_RESPONSE_BYTES) {
+                throw new IOException("响应体超过 16 MiB 上限");
             }
+            output.write(buffer, 0, count);
         }
-        return builder.toString().trim();
+        return new String(output.toByteArray(), StandardCharsets.UTF_8).trim();
     }
 
     private static String normalizeMethod(String method) {

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- 允许用户配置的局域网 HTTP 服务（192.168.x.x / 10.x / 172.16-31.x 的 AI 与 GKD 服务）。 -->
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

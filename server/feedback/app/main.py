@@ -19,7 +19,7 @@ import sqlite3
 import ssl
 import time
 import uuid
-from collections import deque
+from collections import OrderedDict, deque
 from contextlib import asynccontextmanager, closing
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -950,28 +950,37 @@ async def read_json_body(request: Request, limit: int = FEEDBACK_BODY_LIMIT) -> 
 
 
 class SlidingWindowLimiter:
+    """OrderedDict 惰性清理限流器：只清理访问到的桶，桶满时淘汰最旧桶。"""
+
     def __init__(
         self, count: int, window_seconds: int, max_buckets: int = 10_000
     ) -> None:
         self.count = count
         self.window_seconds = window_seconds
         self.max_buckets = max(1, min(max_buckets, 10_000))
-        self.events: dict[str, deque[float]] = {}
+        self.events: OrderedDict[str, deque[float]] = OrderedDict()
         self.lock = asyncio.Lock()
+
+    def _prune_bucket(self, bucket: deque[float], cutoff: float) -> None:
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
 
     async def allow(self, key: str) -> tuple[bool, int]:
         now = time.monotonic()
         cutoff = now - self.window_seconds
         async with self.lock:
-            for event_key, timestamps in list(self.events.items()):
-                while timestamps and timestamps[0] < cutoff:
-                    timestamps.popleft()
-                if not timestamps:
-                    del self.events[event_key]
             bucket = self.events.get(key)
+            if bucket is not None:
+                self._prune_bucket(bucket, cutoff)
+                if not bucket:
+                    del self.events[key]
+                    bucket = None
+                else:
+                    self.events.move_to_end(key)
             if bucket is None:
-                if len(self.events) >= self.max_buckets:
-                    return False, self.window_seconds
+                # 只淘汰最旧桶，直到有空位；不扫描全部 key。
+                while len(self.events) >= self.max_buckets:
+                    self.events.popitem(last=False)
                 bucket = deque()
                 self.events[key] = bucket
             if len(bucket) >= self.count:
@@ -1486,6 +1495,116 @@ async def outbox_loop(settings: Settings, stop_event: asyncio.Event) -> None:
             pass
 
 
+def _admin_feedback_list_data(
+    settings: Settings, status: str, limit: int, offset: int
+) -> dict[str, Any]:
+    where = "" if status == "all" else "WHERE f.status = ?"
+    params: tuple[Any, ...] = () if status == "all" else (status,)
+    with closing(connect_db(settings.db_path)) as db:
+        total = db.execute(
+            f"SELECT COUNT(*) FROM feedback f {where}", params
+        ).fetchone()[0]
+        rows = db.execute(
+            f"""
+            SELECT f.*, COUNT(a.id) AS attachment_count
+            FROM feedback f
+            LEFT JOIN attachments a ON a.feedback_id = f.id
+            {where}
+            GROUP BY f.id
+            ORDER BY f.created_at DESC
+            LIMIT ? OFFSET ?
+            """,
+            params + (limit, offset),
+        ).fetchall()
+    return {
+        "items": [_feedback_list_item(row) for row in rows],
+        "total": total,
+    }
+
+
+def _admin_feedback_detail_data(
+    settings: Settings, feedback_id: str
+) -> tuple[sqlite3.Row, list[sqlite3.Row]]:
+    with closing(connect_db(settings.db_path)) as db:
+        row = db.execute(
+            "SELECT * FROM feedback WHERE id = ?", (feedback_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "反馈不存在")
+        attachments = db.execute(
+            """
+            SELECT id, original_name, mime_type, byte_size
+            FROM attachments
+            WHERE feedback_id = ?
+            ORDER BY rowid
+            """,
+            (feedback_id,),
+        ).fetchall()
+    return row, attachments
+
+
+def _admin_update_feedback_status(
+    settings: Settings, feedback_id: str, status: str
+) -> int:
+    with closing(connect_db(settings.db_path)) as db:
+        updated = db.execute(
+            "UPDATE feedback SET status = ? WHERE id = ?",
+            (status, feedback_id),
+        )
+        db.commit()
+        return updated.rowcount
+
+
+def _admin_delete_feedback_data(settings: Settings, feedback_id: str) -> None:
+    """先从数据库事务删除记录（级联附件行），再清理磁盘文件。
+
+    删除中途失败时数据库不会留下指向已删文件的记录；残留文件由
+    cleanup_expired 的孤儿附件清理在维护时兜底删除。
+    """
+    with closing(connect_db(settings.db_path)) as db:
+        row = db.execute(
+            "SELECT id FROM feedback WHERE id = ?", (feedback_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "反馈不存在")
+        storage_names = [
+            item["storage_name"]
+            for item in db.execute(
+                "SELECT storage_name FROM attachments WHERE feedback_id = ?",
+                (feedback_id,),
+            ).fetchall()
+        ]
+        with db:
+            db.execute(
+                "DELETE FROM attachments WHERE feedback_id = ?", (feedback_id,)
+            )
+            db.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))
+        try:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+        except sqlite3.Error:
+            LOGGER.warning("删除后数据库空间压缩将在维护时重试")
+    for storage_name in storage_names:
+        try:
+            (settings.attachments_dir / storage_name).unlink(missing_ok=True)
+        except OSError:
+            LOGGER.warning("反馈已删除但附件暂未清理，将在维护时重试")
+
+
+def _admin_attachment_data(
+    settings: Settings, feedback_id: str, attachment_id: str
+) -> sqlite3.Row | None:
+    with closing(connect_db(settings.db_path)) as db:
+        return db.execute(
+            """
+            SELECT original_name, mime_type, storage_name
+            FROM attachments
+            WHERE id = ? AND feedback_id = ?
+            """,
+            (attachment_id, feedback_id),
+        ).fetchone()
+
+
 def _context_from_db(value: str) -> dict[str, Any]:
     try:
         parsed = json.loads(value)
@@ -1853,6 +1972,10 @@ def _require_session(request: Request, settings: Settings) -> sqlite3.Row:
     return session
 
 
+async def _require_session_async(request: Request, settings: Settings) -> sqlite3.Row:
+    return await asyncio.to_thread(_require_session, request, settings)
+
+
 def _require_csrf(request: Request, session: sqlite3.Row) -> None:
     supplied = request.headers.get("x-csrf-token", "")
     if not supplied or not hmac.compare_digest(supplied.encode("utf-8"), session["csrf_token"].encode("utf-8")):
@@ -1926,7 +2049,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def browser_boundaries(request: Request, call_next: Any) -> Response:
         origin = request.headers.get("origin")
         origin_allowed = origin is not None and bool(origin) and (
-            origin == "null" or origin in allowed_origins
+            origin in allowed_origins
         )
         public_feedback = request.url.path == "/api/feedback"
         public_cors = public_feedback and origin_allowed
@@ -2049,9 +2172,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(401, "用户名或密码错误")
         try:
             username_ok = hmac.compare_digest(username.encode("utf-8"), settings.admin_username.encode("utf-8"))
-            password_ok = verify_password(password, settings.admin_password_hash)
         except UnicodeEncodeError:
             raise HTTPException(401, "用户名或密码错误")
+        password_ok = await asyncio.to_thread(
+            verify_password, password, settings.admin_password_hash
+        )
         if not (username_ok and password_ok):
             raise HTTPException(401, "用户名或密码错误")
 
@@ -2059,42 +2184,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         csrf_token = secrets.token_urlsafe(32)
         now = _now()
-        with closing(connect_db(settings.db_path)) as db:
-            db.execute(
-                """
-                INSERT INTO admin_sessions (
-                    token_hash, csrf_token, expires_at, created_at
-                ) VALUES (?, ?, ?, ?)
-                """,
-                (token_hash, csrf_token, now + SESSION_SECONDS, now),
-            )
-            db.commit()
+
+        def _insert_session() -> None:
+            with closing(connect_db(settings.db_path)) as db:
+                db.execute(
+                    """
+                    INSERT INTO admin_sessions (
+                        token_hash, csrf_token, expires_at, created_at
+                    ) VALUES (?, ?, ?, ?)
+                    """,
+                    (token_hash, csrf_token, now + SESSION_SECONDS, now),
+                )
+                db.commit()
+
+        await asyncio.to_thread(_insert_session)
         response = JSONResponse({"ok": True})
         _set_session_cookie(response, raw_token, settings)
         return response
 
     @app.get("/admin/api/session")
     async def admin_session(request: Request) -> dict[str, Any]:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         return {"authenticated": True, "csrfToken": session["csrf_token"]}
 
     @app.post("/admin/api/logout")
     async def admin_logout(request: Request) -> Response:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         _require_csrf(request, session)
-        with closing(connect_db(settings.db_path)) as db:
-            db.execute(
-                "DELETE FROM admin_sessions WHERE token_hash = ?",
-                (session["token_hash"],),
-            )
-            db.commit()
+
+        def _delete_session() -> None:
+            with closing(connect_db(settings.db_path)) as db:
+                db.execute(
+                    "DELETE FROM admin_sessions WHERE token_hash = ?",
+                    (session["token_hash"],),
+                )
+                db.commit()
+
+        await asyncio.to_thread(_delete_session)
         response = Response(status_code=204)
         _clear_session_cookie(response, settings)
         return response
 
     @app.get("/admin/api/announcement")
     async def admin_announcement(request: Request) -> dict[str, Any]:
-        _require_session(request, settings)
+        await _require_session_async(request, settings)
         row = await asyncio.to_thread(_current_announcement_row, settings)
         history = await asyncio.to_thread(_announcement_history, settings)
         return {
@@ -2107,7 +2240,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/admin/api/announcement")
     async def admin_publish_announcement(request: Request) -> dict[str, Any]:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         _require_csrf(request, session)
         payload = await read_json_body(request, limit=64 * 1024)
         normalized = validate_announcement_payload(payload)
@@ -2118,7 +2251,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/admin/api/announcement/toggle")
     async def admin_toggle_announcement(request: Request) -> dict[str, Any]:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         _require_csrf(request, session)
         payload = await read_json_body(request, limit=4096)
         if not isinstance(payload, dict) or set(payload) != {"enabled"}:
@@ -2147,7 +2280,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: int = 50,
         status: str = "all",
     ) -> dict[str, Any]:
-        _require_session(request, settings)
+        await _require_session_async(request, settings)
         if page < 1:
             raise HTTPException(422, "page 必须大于 0")
         if not 1 <= limit <= 100:
@@ -2155,27 +2288,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if status not in {"all", "pending", "resolved"}:
             raise HTTPException(422, "status 无效")
         offset = (page - 1) * limit
-        where = "" if status == "all" else "WHERE f.status = ?"
-        params: tuple[Any, ...] = () if status == "all" else (status,)
-        with closing(connect_db(settings.db_path)) as db:
-            total = db.execute(
-                f"SELECT COUNT(*) FROM feedback f {where}", params
-            ).fetchone()[0]
-            rows = db.execute(
-                f"""
-                SELECT f.*, COUNT(a.id) AS attachment_count
-                FROM feedback f
-                LEFT JOIN attachments a ON a.feedback_id = f.id
-                {where}
-                GROUP BY f.id
-                ORDER BY f.created_at DESC
-                LIMIT ? OFFSET ?
-                """,
-                params + (limit, offset),
-            ).fetchall()
+        data = await asyncio.to_thread(
+            _admin_feedback_list_data, settings, status, limit, offset
+        )
         return {
-            "items": [_feedback_list_item(row) for row in rows],
-            "total": total,
+            "items": data["items"],
+            "total": data["total"],
             "page": page,
             "limit": limit,
         }
@@ -2184,22 +2302,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def admin_feedback_detail(
         feedback_id: str, request: Request
     ) -> dict[str, Any]:
-        _require_session(request, settings)
-        with closing(connect_db(settings.db_path)) as db:
-            row = db.execute(
-                "SELECT * FROM feedback WHERE id = ?", (feedback_id,)
-            ).fetchone()
-            if row is None:
-                raise HTTPException(404, "反馈不存在")
-            attachments = db.execute(
-                """
-                SELECT id, original_name, mime_type, byte_size
-                FROM attachments
-                WHERE feedback_id = ?
-                ORDER BY rowid
-                """,
-                (feedback_id,),
-            ).fetchall()
+        await _require_session_async(request, settings)
+        row, attachments = await asyncio.to_thread(
+            _admin_feedback_detail_data, settings, feedback_id
+        )
         return {
             "id": row["id"],
             "category": row["category"],
@@ -2223,7 +2329,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def admin_update_feedback(
         feedback_id: str, request: Request
     ) -> dict[str, Any]:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         _require_csrf(request, session)
         payload = await read_json_body(request, limit=4096)
         if not isinstance(payload, dict) or set(payload) != {"status"}:
@@ -2231,47 +2337,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status = payload["status"]
         if not isinstance(status, str) or status not in {"pending", "resolved"}:
             raise HTTPException(422, "status 必须为 pending 或 resolved")
-        with closing(connect_db(settings.db_path)) as db:
-            updated = db.execute(
-                "UPDATE feedback SET status = ? WHERE id = ?",
-                (status, feedback_id),
-            )
-            db.commit()
-        if updated.rowcount != 1:
+        rowcount = await asyncio.to_thread(
+            _admin_update_feedback_status, settings, feedback_id, status
+        )
+        if rowcount != 1:
             raise HTTPException(404, "反馈不存在")
         return {"ok": True, "status": status}
 
     @app.delete("/admin/api/feedback/{feedback_id}")
     async def admin_delete_feedback(feedback_id: str, request: Request) -> Response:
-        session = _require_session(request, settings)
+        session = await _require_session_async(request, settings)
         _require_csrf(request, session)
-        with closing(connect_db(settings.db_path)) as db:
-            row = db.execute(
-                "SELECT id FROM feedback WHERE id = ?", (feedback_id,)
-            ).fetchone()
-            if row is None:
-                raise HTTPException(404, "反馈不存在")
-            attachments = db.execute(
-                "SELECT storage_name FROM attachments WHERE feedback_id = ?",
-                (feedback_id,),
-            ).fetchall()
-        try:
-            for attachment in attachments:
-                (settings.attachments_dir / attachment["storage_name"]).unlink(
-                    missing_ok=True
-                )
-        except OSError as exc:
-            raise HTTPException(500, "附件删除失败，请重试") from exc
-        with closing(connect_db(settings.db_path)) as db:
-            deleted = db.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))
-            db.commit()
-            try:
-                db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                db.execute("VACUUM")
-            except sqlite3.Error:
-                LOGGER.warning("删除后数据库空间压缩将在维护时重试")
-        if deleted.rowcount != 1:
-            raise HTTPException(404, "反馈不存在")
+        await asyncio.to_thread(_admin_delete_feedback_data, settings, feedback_id)
         return Response(status_code=204)
 
     @app.get(
@@ -2280,16 +2357,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def admin_download_attachment(
         feedback_id: str, attachment_id: str, request: Request
     ) -> FileResponse:
-        _require_session(request, settings)
-        with closing(connect_db(settings.db_path)) as db:
-            row = db.execute(
-                """
-                SELECT original_name, mime_type, storage_name
-                FROM attachments
-                WHERE id = ? AND feedback_id = ?
-                """,
-                (attachment_id, feedback_id),
-            ).fetchone()
+        await _require_session_async(request, settings)
+        row = await asyncio.to_thread(
+            _admin_attachment_data, settings, feedback_id, attachment_id
+        )
         if row is None:
             raise HTTPException(404, "附件不存在")
         path = settings.attachments_dir / row["storage_name"]

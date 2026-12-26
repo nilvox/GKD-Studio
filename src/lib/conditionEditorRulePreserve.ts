@@ -86,4 +86,8 @@ export function shortHash(value: string): string {
   return (hash >>> 0).toString(36);
 }
 
-export const TYPE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+/**
+ * 官方属性选择器的类型名：`*` 通配，或由 `.` 分隔的标识符段
+ * （每段 [A-Za-z_][A-Za-z0-9_]*；不支持 `-` 和 `$`）。
+ */
+export const TYPE_NAME_PATTERN = /^(?:\*|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)$/;

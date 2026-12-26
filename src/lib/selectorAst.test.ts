@@ -134,9 +134,57 @@ describe("GKD selector AST hardening", () => {
       "!!A",
       "]",
       "TextView[]",
-      "TextView[text=\"a\"] garbage",
     ]) {
       expect(parseGkdSelectorAst(source).ok, source).toBe(false);
+    }
+  });
+
+  it("treats a bare type name after whitespace as official shorthand ancestor selector", () => {
+    // 官方语法中 A B 是 A >n B 的简写，B 可以是任意类型名（包括 garbage）。
+    const parsed = parseGkdSelectorAst('TextView[text="a"] garbage');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const serialized = serializeGkdSelectorAst(parsed.ast);
+    expect(serialized).toBe('TextView[text = "a"] >n garbage');
+    expect(validateGkdSelectorSyntax(serialized)).toBeNull();
+  });
+});
+
+describe("official selector grammar strictness", () => {
+  it("rejects syntax the official parser rejects", () => {
+    for (const source of [
+      "TextView[width=+1]",
+      "TextView[width=01]",
+      "TextView[parent.null=1]",
+      "TextView[text='a\\f']",
+      "A>B",
+      "A >B",
+      "A +-3 B",
+      "A >+3 B",
+    ]) {
+      expect(parseGkdSelectorAst(source).ok, source).toBe(false);
+    }
+  });
+
+  it("escapes control characters instead of silently dropping text", () => {
+    const parsed = parseGkdSelectorAst('TextView[text="a\\x07b"]');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const serialized = serializeGkdSelectorAst(parsed.ast);
+    expect(serialized).toBe('TextView[text = "a\\x07b"]');
+    expect(validateGkdSelectorSyntax(serialized)).toBeNull();
+  });
+
+  it("accepts official negative integers and spaced relation expressions", () => {
+    for (const source of [
+      "TextView[width=-1]",
+      "A > B",
+      "A +(3n+10) TextView[text=\"确定\"]",
+    ]) {
+      const parsed = parseGkdSelectorAst(source);
+      expect(parsed.ok, source).toBe(true);
+      if (!parsed.ok) continue;
+      expect(validateGkdSelectorSyntax(serializeGkdSelectorAst(parsed.ast))).toBeNull();
     }
   });
 });

@@ -24,11 +24,15 @@ public class ApkFileProvider extends ContentProvider {
 
     @Override
     public boolean onCreate() {
-        File externalDir = getContext().getExternalFilesDir(null);
-        if (externalDir != null) {
-            allowedPrefix = externalDir.getAbsolutePath();
-        } else {
-            allowedPrefix = getContext().getFilesDir().getAbsolutePath();
+        try {
+            File externalDir = getContext().getExternalFilesDir(null);
+            if (externalDir != null) {
+                allowedPrefix = externalDir.getCanonicalPath();
+            } else {
+                allowedPrefix = getContext().getFilesDir().getCanonicalPath();
+            }
+        } catch (Exception cause) {
+            allowedPrefix = null;
         }
         return true;
     }
@@ -44,15 +48,26 @@ public class ApkFileProvider extends ContentProvider {
         if (path == null) {
             throw new FileNotFoundException("无文件路径");
         }
-        File file = new File(path);
-        // 边界检查:只允许访问应用私有下载目录下的文件
-        if (!file.getAbsolutePath().startsWith(allowedPrefix)) {
+        if (allowedPrefix == null) {
+            throw new FileNotFoundException("存储目录不可用");
+        }
+        try {
+            File file = new File(path).getCanonicalFile();
+            String canonicalPath = file.getCanonicalPath();
+            // 边界检查:规范化路径后必须位于允许目录内，且不能是目录本身，
+            // 避免 ../ 或同前缀兄弟目录（如 files2）绕过。
+            String prefixWithSeparator = allowedPrefix + File.separator;
+            if (!canonicalPath.startsWith(prefixWithSeparator)
+                    || !file.exists()
+                    || !file.isFile()) {
+                throw new FileNotFoundException("访问被拒绝:" + path);
+            }
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+        } catch (FileNotFoundException cause) {
+            throw cause;
+        } catch (Exception cause) {
             throw new FileNotFoundException("访问被拒绝:" + path);
         }
-        if (!file.exists()) {
-            throw new FileNotFoundException("文件不存在:" + path);
-        }
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override

@@ -21,6 +21,10 @@ export interface GkdRuleValidationOptions {
   groupKeys?: ReadonlySet<number>;
   /** 订阅级校验时传入组 key -> 组内规则 key，用于检查 preKeys/共享 key 引用。 */
   ruleKeysByGroup?: ReadonlyMap<number, ReadonlySet<number>>;
+  /** 组 key -> scopeKeys 列表，用于按 scopeKeys 闭包检查跨组引用与成环。 */
+  scopeKeysByGroup?: ReadonlyMap<number, readonly number[]>;
+  /** 组 key -> (规则 key -> preKeys)，用于跨组 preKeys 成环检测。 */
+  preKeysByGroup?: ReadonlyMap<number, ReadonlyMap<number, readonly number[]>>;
   /** 订阅库解析阶段允许引用当前组之外的规则 key（仍检查自引用/环）。 */
   allowExternalReferences?: boolean;
 }
@@ -36,6 +40,8 @@ export interface ValidationContext {
   issues: GkdRuleValidationIssue[];
   groupKeys?: ReadonlySet<number>;
   ruleKeysByGroup?: ReadonlyMap<number, ReadonlySet<number>>;
+  scopeKeysByGroup?: ReadonlyMap<number, readonly number[]>;
+  preKeysByGroup?: ReadonlyMap<number, ReadonlyMap<number, readonly number[]>>;
   allowExternalReferences?: boolean;
 }
 

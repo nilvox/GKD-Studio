@@ -193,22 +193,25 @@ function createFlowRule(
   keyByOriginalIndex?: ReadonlyMap<number, number>,
 ): RuleDraft {
   const key = index + 1;
-  const explicitPreKeys = step.preKeys && step.preKeys.length > 0
-    ? step.preKeys
+  const hasExplicitPreKeys = Boolean(step.preKeys && step.preKeys.length > 0);
+  const explicitPreKeys = hasExplicitPreKeys
+    ? step.preKeys!
       .map((originalOneBasedKey) => keyByOriginalIndex?.get(originalOneBasedKey - 1))
       .filter((mapped): mapped is number => mapped !== undefined && mapped < key)
     : [];
+  // 显式 preKeys 全部被过滤（自引用/前向引用/指向被删步骤）时不能静默丢失前置依赖，
+  // 回退为按当前顺序串联之前所有步骤；第 1 步则明确无 preKeys。
   const preKeys =
     explicitPreKeys.length > 0
       ? [...new Set(explicitPreKeys)].sort((a, b) => a - b)
-      : step.preKeys && step.preKeys.length > 0
-        ? undefined
       : index === 0
         ? undefined
         : steps.slice(0, index).map((_, previousIndex) => previousIndex + 1);
 
+  // 候选自身可能带旧 preKeys；先剔除再写入本次计算值，避免旧 key 残留。
+  const { preKeys: _candidatePreKeys, ...candidateRule } = step.selectedCandidate.rule;
   return removeUndefined({
-    ...step.selectedCandidate.rule,
+    ...candidateRule,
     key,
     name: stepRuleName(step, index),
     preKeys,

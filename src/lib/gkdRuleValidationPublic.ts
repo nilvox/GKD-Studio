@@ -3,7 +3,7 @@ import type { AppRuleDraft, GlobalRuleGroup } from "../types/ruleDraft";
 import { GkdRuleValidationIssue, GkdRuleValidationOptions, GkdRuleValidationResult } from "./gkdRuleValidationTypes";
 import { checkKnownFields, checkOptionalBoolean, checkOptionalString, invalid, isRecord, issue, requireInteger, requireNonEmptyString, result } from "./gkdRuleValidationFields";
 import { APP_FIELDS, CATEGORY_FIELDS, SUBSCRIPTION_FIELDS } from "./gkdRuleValidationSchema";
-import { collectRuleKeysByGroup, validateGroup } from "./gkdRuleValidationGroup";
+import { collectPreKeysByGroup, collectRuleKeysByGroup, collectScopeKeysByGroup, validateGroup } from "./gkdRuleValidationGroup";
 
 export function validateAppRuleDraft(
   value: unknown,
@@ -47,12 +47,15 @@ export function validateAppRuleDraft(
     seenGroupKeys.add(group.key as number);
   });
   const ruleKeysByGroup = collectRuleKeysByGroup(value.groups);
+  const scopeKeysByGroup = collectScopeKeysByGroup(value.groups);
+  const preKeysByGroup = collectPreKeysByGroup(value.groups);
   value.groups.forEach((group, groupIndex) => {
     validateGroup(
       group,
       `app.groups[${groupIndex}]`,
       {
         strict, validateSelectors, issues, groupKeys, ruleKeysByGroup,
+        scopeKeysByGroup, preKeysByGroup,
         allowExternalReferences: options.allowExternalReferences === true,
       },
     );
@@ -99,6 +102,8 @@ export function validateGlobalRuleGroup(
     issues,
     groupKeys: options.groupKeys,
     ruleKeysByGroup: options.ruleKeysByGroup,
+    scopeKeysByGroup: options.scopeKeysByGroup,
+    preKeysByGroup: options.preKeysByGroup,
     allowExternalReferences: options.allowExternalReferences === true,
   }, "global");
   return result(issues);
@@ -119,6 +124,8 @@ export function validateAppRuleGroup(
     issues,
     groupKeys: options.groupKeys,
     ruleKeysByGroup: options.ruleKeysByGroup,
+    scopeKeysByGroup: options.scopeKeysByGroup,
+    preKeysByGroup: options.preKeysByGroup,
     allowExternalReferences: options.allowExternalReferences === true,
   }, "app");
   return result(issues);
@@ -157,10 +164,14 @@ export function validateSubscriptionDraft(
   requireNonEmptyString(value.name, "subscription.name", issues);
   requireInteger(value.version, "subscription.version", issues);
   checkOptionalString(value.author, "subscription.author", issues);
+  checkOptionalString(value.updateUrl, "subscription.updateUrl", issues);
+  checkOptionalString(value.checkUpdateUrl, "subscription.checkUpdateUrl", issues);
+  checkOptionalString(value.supportUri, "subscription.supportUri", issues);
 
-  if (!Array.isArray(value.apps)) {
+  // 官方 RawSubscription.apps 可选：只含 globalGroups 的订阅也合法。
+  if (value.apps !== undefined && !Array.isArray(value.apps)) {
     issue("subscription.apps", "必须是数组", "type", issues);
-  } else {
+  } else if (Array.isArray(value.apps)) {
     value.apps.forEach((app, index) => {
       const validation = validateAppRuleDraft(app, {
         strict,
@@ -181,27 +192,37 @@ export function validateSubscriptionDraft(
     } else {
       const globalGroupKeys = new Set<number>();
       const ruleKeysByGroup = new Map<number, Set<number>>();
+      const scopeKeysByGroup = new Map<number, number[]>();
+      const preKeysByGroup = new Map<number, Map<number, number[]>>();
+      const allGroups: unknown[] = [];
       if (Array.isArray(value.apps)) {
         value.apps.forEach((app) => {
           if (isRecord(app) && Array.isArray(app.groups)) {
-            app.groups.forEach((group) => {
-              if (isRecord(group) && Number.isSafeInteger(group.key)) {
-                globalGroupKeys.add(group.key as number);
-              }
-            });
-            collectRuleKeysByGroup(app.groups).forEach((keys, key) => {
-              ruleKeysByGroup.set(key, keys);
-            });
+            allGroups.push(...app.groups);
           }
         });
       }
-      value.globalGroups.forEach((group) => {
+      allGroups.push(...value.globalGroups);
+      allGroups.forEach((group) => {
         if (isRecord(group) && Number.isSafeInteger(group.key)) {
           globalGroupKeys.add(group.key as number);
         }
       });
-      collectRuleKeysByGroup(value.globalGroups).forEach((keys, key) => {
-        ruleKeysByGroup.set(key, keys);
+      // 同名 key 的组合并而不是互相覆盖，避免跨应用/全局组引用丢失。
+      collectRuleKeysByGroup(allGroups).forEach((keys, key) => {
+        const merged = ruleKeysByGroup.get(key) ?? new Set<number>();
+        keys.forEach((ruleKey) => merged.add(ruleKey));
+        ruleKeysByGroup.set(key, merged);
+      });
+      collectScopeKeysByGroup(allGroups).forEach((keys, key) => {
+        scopeKeysByGroup.set(key, [...new Set([...(scopeKeysByGroup.get(key) ?? []), ...keys])]);
+      });
+      collectPreKeysByGroup(allGroups).forEach((rules, key) => {
+        const merged = new Map<number, number[]>(preKeysByGroup.get(key) ?? []);
+        rules.forEach((preKeys, ruleKey) => {
+          merged.set(ruleKey, [...new Set([...(merged.get(ruleKey) ?? []), ...preKeys])]);
+        });
+        preKeysByGroup.set(key, merged);
       });
       value.globalGroups.forEach((group, index) => {
         const validation = validateGlobalRuleGroup(group, {
@@ -209,6 +230,8 @@ export function validateSubscriptionDraft(
           validateSelectors,
           groupKeys: globalGroupKeys,
           ruleKeysByGroup,
+          scopeKeysByGroup,
+          preKeysByGroup,
         });
         validation.issues.forEach((groupIssue) => {
           const suffix = groupIssue.path === "globalGroup"
@@ -237,6 +260,7 @@ export function validateSubscriptionDraft(
         requireInteger(category.key, `${path}.key`, issues);
         requireNonEmptyString(category.name, `${path}.name`, issues);
         checkOptionalBoolean(category.enable, `${path}.enable`, issues);
+        checkOptionalString(category.desc, `${path}.desc`, issues);
       });
     }
   }

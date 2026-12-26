@@ -282,7 +282,7 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
     expect(app.groups[0].rules[0].excludeVersionNames).toEqual(["1.0", "1.1"]);
   });
 
-  it("禁用组和规则不贡献可执行目标", () => {
+  it("官方语义：只有规则组 enable 禁用生效，规则级 enable 被 GKD 忽略", () => {
     const disabledGroup = appWithRule(
       { matches: [`[text="A"]`] },
       { enable: false },
@@ -293,8 +293,8 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
     const [ruleValue] = validateAppRuleAgainstSnapshot(buildFixture(), disabledRule);
 
     expect(groupValue).toMatchObject({ status: "unsatisfied", hitCount: 0 });
-    expect(ruleValue).toMatchObject({ status: "unsatisfied", hitCount: 0 });
-    expect(ruleValue.diagnostics?.[0]).toContain("enable");
+    // 官方 RawAppRule 没有 enable 字段，GKD 解析器会忽略它，规则仍会执行。
+    expect(ruleValue).toMatchObject({ status: "satisfied", hitCount: 1 });
   });
 
   it("无法识别的 enable 值明确标记 partial，不当作启用", () => {
@@ -741,7 +741,7 @@ describe("selectorMatcher AI 路径（@gkd-kit/selector）", () => {
 
     const [disabled] = validateAppRuleAgainstSnapshot(
       snap,
-      appWithRule({ matches: [`[text="A"]`], enable: false }),
+      appWithRule({ matches: [`[text="A"]`] }, { enable: false }),
     );
     expect(disabled.failureReason).toBe("disabled");
 

@@ -13,7 +13,7 @@
 [![License](https://img.shields.io/badge/license-SATA--2.0-22a06b?style=flat-square)](LICENSE)
 [![Build](https://img.shields.io/github/actions/workflow/status/nilvox/GKD-Studio/release.yml?style=flat-square&label=build)](https://github.com/nilvox/GKD-Studio/actions)
 
-[下载安装包](https://github.com/nilvox/GKD-Studio/releases) · [实机界面](#实机界面) · [功能清单](#完整功能清单) · [快速上手](#快速上手) · [工作区说明](#规则工作区详解) · [命令行接口](#app-命令行接口) · [本地开发](#本地开发与构建) · [更新日志](CHANGELOG.md)
+[下载安装包](https://github.com/nilvox/GKD-Studio/releases) · [实机界面](#实机界面) · [功能清单](#完整功能清单) · [快速上手](#快速上手) · [工作区说明](#规则工作区详解) · [命令行接口](#app-命令行接口) · [本地开发](#本地开发与构建)
 
 </div>
 
@@ -41,7 +41,6 @@
 - [本地开发与构建](#本地开发与构建)
 - [项目结构](#项目结构)
 - [发布流程](#发布流程)
-- [版本记录](#版本记录)
 - [常见问题](#常见问题)
 - [已知限制与验证状态](#已知限制与验证状态)
 - [参与贡献与相关链接](#参与贡献与相关链接)
@@ -289,7 +288,7 @@ flowchart TD
 
 ### 4. 完整的规则编辑与统一校验
 
-v0.3.1 重点补齐了规则创作链路的编辑能力：
+规则创作链路包含以下编辑能力：
 
 - **完整选择器编辑器（FullSelectorEditor）**：基于 `selectorAst` 解析与序列化，支持关系选择器、属性表达式和空白祖先简写；
 - **位置编辑器（PositionEditor）**：支持坐标、百分比与选择器组合，覆盖滑动起止位置；
@@ -348,7 +347,7 @@ v0.3.1 重点补齐了规则创作链路的编辑能力：
 - 支持亮色、暗色与跟随系统；
 - 标准与大号两档字号；
 - 使用统一的 `--gkd-*` 语义令牌管理颜色、圆角、间距、阴影和动效；
-- v0.3.1 增加按钮、输入框、选择器、文本域、分段控件和主题预设卡的统一禁用态；
+- 按钮、输入框、选择器、文本域、分段控件和主题预设卡使用统一的禁用态；
 - 输入框使用更清晰的表面层级和聚焦外环；次级按钮边框与主题阴影令牌保持一致。
 
 ---
@@ -363,7 +362,7 @@ v0.3.1 重点补齐了规则创作链路的编辑能力：
 2. 按 GKD 的引导完成无障碍、悬浮窗等基础授权并启用服务。
 3. 下载并安装本软件：
    - [最新 Release](https://github.com/nilvox/GKD-Studio/releases)
-   - 当前版本 APK 文件名：`GKD-Studio-0.3.3.apk`
+   - 在 Releases 页面下载 `GKD-Studio-*.apk` 安装包
    - 若从其他签名来源安装过同名 App，先备份规则，再处理签名差异。
 4. 打开 **GKD 规则工作室**，进入快照首页。
 
@@ -610,7 +609,7 @@ http://127.0.0.1:8888
 
 ### 订阅合法性
 
-v0.3.1 的校验补充了重复 key、`preKeys` 存在性、自引用/循环引用检查；订阅库会拒绝自引用、外部依赖和重复组/分类 key。
+校验会检查重复 key、`preKeys` 存在性、自引用和循环引用；订阅库会拒绝自引用、外部依赖和重复组/分类 key。
 
 ---
 
@@ -863,66 +862,6 @@ site/               静态展示与下载页面
 6. 工作流自动运行测试、构建签名 APK、生成 `update.json` 并发布 GitHub Release；
 7. 下载 Release APK 与 `update.json`，核对包名、版本号、签名和 SHA-256。
 
-当前发布版本：
-
-```text
-v0.3.3
-GKD-Studio-0.3.3.apk
-update.json
-```
-
----
-
-## 版本记录
-
-### v0.3.3（当前 README 对应版本）
-
-范围：v0.3.2 之后的剩余大文件拆分与状态域 hooks 迁移。完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.3 模块化审计报告](docs/audits/2026-12-23-0.3.3-modularization.md)。
-
-- **AI 动作拆分**：`createAiActions.ts` 从 1,834 行降至 21 行组合根，拆成 Testing / Config / Session / Candidate / Run 五个动作模块，最大 452 行。
-- **Workspace 动作拆分**：`createWorkspaceActions.ts` 从 1,605 行降至 19 行组合根，拆成 Snapshot / Candidate / Swipe / Flow 四个动作模块，最大 510 行。
-- **Shell 视图拆分**：`AndroidShellView.tsx` 从 1,642 行降至 494 行，拆成 Home / Workspace / Overlays 三个视图组件与独立 Props 模块；各组件只声明自己使用的 Props 子集。
-- **状态域 hooks**：`AndroidLiteApp.tsx` 从 1,432 行降至 1,214 行，状态迁入 Shell / Connection / AI / Workspace 四个独立 hooks。
-- **验证**：TypeScript、76 个测试文件/768 项 Vitest、架构检查（171 个生产模块、717 条内部依赖、无循环依赖）、UI 静态护栏、Chromium 74 兼容检查、Vite 构建、Android Release 构建与 APK 签名校验通过。
-
-### v0.3.2
-
-范围：v0.3.1 之后的工程质量加固、类型化分层、主组件拆分、选择器修复、密钥存储改进与文档同步。本次不改变主要用户界面，完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.2 工程审计报告](docs/audits/2026-12-23-0.3.2-engineering-audit.md)。
-
-- **主组件拆分**：`AndroidLiteApp.tsx` 从 7,384 行降至 1,432 行；抽出 9 个独立面板、`AndroidShellView` 与 3 个 action 工厂。
-- **类型化动作边界**：122 个动作建立明确契约，动作边界中的 `Record<string, any>` 与 `any` Props 清零；`ShellView` Props 从 247 个合并至 162 个，86 个动作合并为单一类型化 `actions`。
-- **作用域解耦**：`ActionScope` 拆为 `WorkspaceScope`、`AiScope`、`ShellScope`；动作工厂不再接收无类型字典。
-- **缺陷修复**：修复选择器解析器中 `text$="x"` 的 `$=` 运算符被误识别为标识符尾部的问题。
-- **测试加固**：选择器 AST 测试扩充至 8 项；新增候选文本纯函数测试、动作完整组合测试与主壳模块加载冒烟测试。
-- **密钥存储**：Android 原生桥可用时 AI 配置与 API Key 优先写入 SharedPreferences，不再镜像到 WebView `localStorage`；调试日志同步使用原生优先读取。
-- **架构护栏**：动作边界禁止 `any` 纳入检查；当前 154 个生产模块、628 条内部依赖，无循环依赖。
-- **文档同步**：README、CHANGELOG、架构文档新增 0.3.2 的改动范围、验证结果与已知限制。
-- **验证**：TypeScript、76 个测试文件/768 项 Vitest、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 生产构建、Android Release 构建与 APK v1/v2 签名校验通过。
-
-### v0.3.1
-
-范围：v0.3.0 以来的能力补齐、分层解耦、审计修复与 UI 细节优化。完整逐项记录见 [CHANGELOG.md](CHANGELOG.md) 和 [0.3.1 审计修复记录](docs/audits/2026-12-23-0.3.1-remediation.md)。
-
-- **能力补齐**：统一校验、点击坐标画布、全局规则作用域、完整选择器编辑；
-- **分层解耦**：提取 `activityIds`、`rulePrimarySelectors`、`selectorAst`、`gkdGlobalScope`、`composePanelText`、`blobBytes` 等纯模块；类型与 hooks 归位；
-- **架构护栏**：`lib` 禁止 React/ReactDOM，新增 7 条领域边界规则；136 个生产模块、459 条内部依赖，无循环依赖；
-- **缺陷修复 F1–F28**：覆盖快照加载竞态、存储失败回退、导入取消、URL 回收、AI POST 重试、ZIP 限额、`preKeys` 映射、选择器 AST、activityIds 前缀匹配、剪贴板回退、反馈预算、更新清单校验、外部链接回退等；
-- **遗留风险修复 R1–R12**：覆盖滑动草稿保留/撤销、倒计时显式确认、全局作用域 `partial` 验靶、抽屉把手键盘操作、截图选点幂等提交、日志单调序号、旧 WebView 正则、SSE/content parts、AI 候选与返修上限、原生存储镜像、公告校验、诊断采集预算；
-- **UI 细节优化**：统一禁用态、输入框表面层级与聚焦环、次级按钮边框、分段激活项阴影；
-- **验证**：TypeScript、74 个测试文件/757 项 Vitest、架构检查、UI 静态护栏、Chromium 74 兼容检查、Vite 构建、Android Release 构建与 APK v1/v2 签名校验通过。
-
-### v0.3.0
-
-- 建立统一校验、点击坐标画布、全局规则组创作、完整选择器可视化编辑能力；
-- 引入 Google 风格多预设界面与原生主题/Insets 桥接；
-- 补充能力清单、架构约束与审计文档。
-
-### 上游 v0.2.9 / 本项目早期版本
-
-- 项目基于上游 GKD Rule Studio v0.2.9；
-- 早期 README 保留快照首页、规则库、测试管理、设置中心、基础 AI 配置和 Android 构建说明；
-- 本项目从 v0.3.0 开始独立维护版本线与发布说明。
-
 ---
 
 ## 常见问题
@@ -1010,7 +949,6 @@ AI 只能基于当前快照和上下文推断，页面结构、弹窗层级、�
 
 - **本仓库**：[nilvox/GKD-Studio](https://github.com/nilvox/GKD-Studio)
 - **下载与发布**：[GitHub Releases](https://github.com/nilvox/GKD-Studio/releases)
-- **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 - **GKD 官方**：[GKD 搞快点](https://github.com/gkd-kit/gkd)
 - **GKD 订阅模板**：[gkd-kit/subscription](https://github.com/gkd-kit/subscription)
 - **GKD Discussions**：[gkd-kit discussions](https://github.com/orgs/gkd-kit/discussions)

@@ -1,5 +1,5 @@
 /** Split from AndroidLiteApp.tsx — behavior preserved; public API is re-exported by ./AndroidLiteApp. */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { resolveAndroidSnapshotOpenMode } from "../lib/androidLiteFlow";
 import { getSnapshotNodeStats } from "../lib/nodeStats";
 import type { AndroidMainView } from "./android/workspaceTypes";
@@ -53,7 +53,7 @@ export function useAndroidLiteController() {
     inlineTesting, setInlineTesting, inlineTestingRef, aiProfileStore, setAiProfileStore,
     aiConfig, setAiConfig, aiConfigOpen, setAiConfigOpen, setAiModelPickerOpen, aiConfigDialogRef, aiConnectionStatus, setAiConnectionStatus,
     aiCandidates, setAiCandidates, activeAiSessionId, setActiveAiSessionId,
-    setAiPendingCount, aiOperation, setAiOperation, setAiRequestStartedAt, aiElapsedSeconds, setAiElapsedSeconds, aiMessage, setAiMessageState,
+    setAiPendingCount, aiPendingCount, aiOperation, setAiOperation, setAiRequestStartedAt, aiElapsedSeconds, setAiElapsedSeconds, aiMessage, setAiMessageState,
     externalAiMessage, setExternalAiMessage, externalAiStaticFailurePrompt,
     setExternalAiStaticFailurePrompt, aiPasteText, setAiPasteText, aiGeneratedMode,
     setAiGeneratedMode, externalAiCandidates, setExternalAiCandidates, externalAiMode,
@@ -79,8 +79,14 @@ export function useAndroidLiteController() {
   const pushedWorkspaceHistoryRef = useRef(false);
   const aiMessageTimerRef = useRef<number | null>(null);
   const mainMessageTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const externalAiMessageTimerRef = useRef<number | null>(null);
   const prolongedMainRef = useRef(false);
+  useEffect(() => {
+    if (aiPendingCount !== 0) return;
+    setAiOperation(null);
+    setAiRequestStartedAt(null);
+  }, [aiPendingCount, setAiOperation, setAiRequestStartedAt]);
   const derived = useAndroidLiteDerivedState({
     ...shellScope,
     ...connectionScope,
@@ -171,9 +177,11 @@ export function useAndroidLiteController() {
     lastSwipeScenarioIdRef,
     libraryTestRef,
     localDeleteTarget,
+    localSnapshots,
     localSwipeDraft,
     logPageOpen,
     mainMessageTimerRef,
+    copiedTimerRef,
     nodeTreeOpen,
     pickResult,
     prolongedMainRef,

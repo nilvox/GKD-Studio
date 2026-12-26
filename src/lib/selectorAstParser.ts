@@ -35,24 +35,33 @@ export function parseSelectorChain(scanner: Scanner): GkdSelectorChain {
   const relations: GkdRelationSegment[] = [];
   while (true) {
     const saved = scanner.pos;
+    // 官方要求属性选择器与关系选择器之间必须有空白（div>img 非法）。
+    scanner.skipWhitespace();
+    const hadWhitespace = scanner.pos > saved;
+    if (!hadWhitespace) {
+      scanner.pos = saved;
+      break;
+    }
     const op = readRelationOperator(scanner);
     if (op) {
       const range = readRangeIfPresent(scanner);
+      const afterRange = scanner.pos;
       scanner.skipWhitespace();
+      if (scanner.pos === afterRange) {
+        throw new SelectorAstError("关系选择器后必须有空白");
+      }
       const selector = parseAttributeSelector(scanner);
       relations.push({ op, range, selector });
       continue;
     }
-    // 官方 CSS 式空白简写：A B 等价于 A > B（祖先关系）。
-    const afterWhitespace = scanner.pos > saved;
+    // 官方空白简写 A B 等价于 A >n B（任意深度祖先），不是 A > B（直接父节点）。
     if (
-      afterWhitespace &&
       !scanner.eof() &&
       (scanner.peek() === "@" || scanner.peek() === "*" ||
         scanner.peek() === "[" || isIdentifierStart(scanner.peek()))
     ) {
       const selector = parseAttributeSelector(scanner);
-      relations.push({ op: ">", range: "", selector });
+      relations.push({ op: ">", range: "n", selector });
       continue;
     }
     scanner.pos = saved;
@@ -98,7 +107,9 @@ export function parseValuePrimary(scanner: Scanner): GkdValueExpr {
   }
   if (/[0-9]/.test(char)) {
     const raw = scanner.readNumber();
-    return { kind: "number", value: Number.parseInt(raw, 10) };
+    const value = Number.parseInt(raw, 10);
+    if (value > 2147483647) throw new SelectorAstError(`整数超出 32 位范围：${raw}`);
+    return { kind: "number", value };
   }
   if (isIdentifierStart(char)) {
     const name = scanner.readIdentifier();
@@ -122,9 +133,19 @@ export function parseValuePrimary(scanner: Scanner): GkdValueExpr {
 export function parseValueUnary(scanner: Scanner): GkdValueExpr {
   scanner.skipWhitespace();
   const char = scanner.peek();
-  if (char === "+" || char === "-") {
+  // 官方 ValueExpression 只支持负整数字面量（如 -1），没有一元 +，也不能对变量取负。
+  if (char === "+") {
+    throw new SelectorAstError("官方选择器不支持一元 +");
+  }
+  if (char === "-") {
+    if (!/[0-9]/.test(scanner.source[scanner.pos + 1] ?? "")) {
+      throw new SelectorAstError("负号后必须是整数");
+    }
     scanner.pos += 1;
-    return { kind: "unary", op: char, operand: parseValueUnary(scanner) };
+    const raw = scanner.readNumber();
+    const value = -Number.parseInt(raw, 10);
+    if (value < -2147483648) throw new SelectorAstError(`整数超出 32 位范围：-${raw}`);
+    return { kind: "number", value };
   }
   return parseValuePostfix(scanner);
 }
@@ -148,24 +169,9 @@ export function readArithmeticOperator(scanner: Scanner): GkdArithmeticOperator 
 }
 
 export function parseValueExpr(scanner: Scanner, minPrecedence = 0): GkdValueExpr {
-  let left = parseValueUnary(scanner);
-  while (true) {
-    const saved = scanner.pos;
-    const op = readArithmeticOperator(scanner);
-    if (!op) {
-      scanner.pos = saved;
-      break;
-    }
-    const precedence = arithmeticPrecedence(op);
-    if (precedence < minPrecedence) {
-      scanner.pos = saved;
-      break;
-    }
-    scanner.skipWhitespace();
-    const right = parseValueExpr(scanner, precedence + 1);
-    left = { kind: "binary", op, left, right };
-  }
-  return left;
+  // 官方 ValueExpression 只有字面量/变量/成员/调用，没有算术运算。
+  void minPrecedence;
+  return parseValueUnary(scanner);
 }
 
 export function parseValuePostfix(scanner: Scanner): GkdValueExpr {
@@ -174,6 +180,9 @@ export function parseValuePostfix(scanner: Scanner): GkdValueExpr {
     const saved = scanner.pos;
     if (scanner.match(".")) {
       const property = scanner.readIdentifier();
+      if (property === "null" || property === "true" || property === "false") {
+        throw new SelectorAstError(`成员名不能是关键字 ${property}`);
+      }
       value = { kind: "member", object: value, property };
       continue;
     }

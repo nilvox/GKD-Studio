@@ -8,91 +8,51 @@
  * 4. 弹层仍位于 <html data-preset data-mode> 下，主题 Token 与明暗模式照常继承。
  */
 import {
+  createContext,
+  useContext,
+  useEffect,
   useLayoutEffect,
+  useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import "../styles/modal-root.css";
+import {
+  acquireOverlayIsolation,
+  isTopOverlayLayer,
+  type OverlayIsolationHandle,
+} from "./hooks/overlayIsolation";
 
-interface IsolationSnapshot {
-  root: HTMLElement | null;
-  rootPointerEvents: string;
-  rootInert: boolean | null;
-  htmlOverflow: string;
-  bodyOverflow: string;
-  htmlOverscroll: string;
-  bodyOverscroll: string;
-  appScroller: HTMLElement | null;
-  appOverflowY: string;
-  appScrollTop: number;
+interface ModalLayerContextValue {
+  layerRef: MutableRefObject<OverlayIsolationHandle | null>;
 }
 
-let activeModalLayers = 0;
-let isolationSnapshot: IsolationSnapshot | null = null;
+const ModalLayerContext = createContext<ModalLayerContextValue | null>(null);
 
-function acquireModalIsolation(): () => void {
-  if (activeModalLayers === 0 && typeof document !== "undefined") {
-    const root = document.getElementById("root");
-    const html = document.documentElement;
-    const body = document.body;
-    const appScroller = document.querySelector<HTMLElement>(".android-shell");
-    isolationSnapshot = {
-      root,
-      rootPointerEvents: root?.style.pointerEvents ?? "",
-      rootInert:
-        root && "inert" in root
-          ? Boolean((root as HTMLElement & { inert: boolean }).inert)
-          : null,
-      htmlOverflow: html.style.overflow,
-      bodyOverflow: body.style.overflow,
-      htmlOverscroll: html.style.overscrollBehavior,
-      bodyOverscroll: body.style.overscrollBehavior,
-      appScroller,
-      appOverflowY: appScroller?.style.overflowY ?? "",
-      appScrollTop: appScroller?.scrollTop ?? 0,
+/**
+ * 在弹层内注册 Escape 关闭逻辑：只由当前最顶层弹层响应，并跳过已被内部
+ * 控件（如搜索框/模型选择器）preventDefault 的事件。
+ */
+export function useModalLayerEscape(onEscape: () => void, enabled = true): void {
+  const context = useContext(ModalLayerContext);
+  const handlerRef = useRef(onEscape);
+  handlerRef.current = onEscape;
+
+  useEffect(() => {
+    if (!enabled) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const layer = context?.layerRef.current ?? null;
+      if (layer && !isTopOverlayLayer(layer)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handlerRef.current();
     };
-    if (root) {
-      root.style.pointerEvents = "none";
-      if ("inert" in root) {
-        (root as HTMLElement & { inert: boolean }).inert = true;
-      }
-    }
-    html.style.overflow = "hidden";
-    html.style.overscrollBehavior = "none";
-    body.style.overflow = "hidden";
-    body.style.overscrollBehavior = "none";
-    if (appScroller) appScroller.style.overflowY = "hidden";
-  }
-  activeModalLayers += 1;
-
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    activeModalLayers = Math.max(0, activeModalLayers - 1);
-    if (activeModalLayers !== 0 || !isolationSnapshot || typeof document === "undefined") {
-      return;
-    }
-    const snapshot = isolationSnapshot;
-    isolationSnapshot = null;
-    const html = document.documentElement;
-    const body = document.body;
-    if (snapshot.root) {
-      snapshot.root.style.pointerEvents = snapshot.rootPointerEvents;
-      if (snapshot.rootInert !== null && "inert" in snapshot.root) {
-        (snapshot.root as HTMLElement & { inert: boolean }).inert = snapshot.rootInert;
-      }
-    }
-    html.style.overflow = snapshot.htmlOverflow;
-    body.style.overflow = snapshot.bodyOverflow;
-    html.style.overscrollBehavior = snapshot.htmlOverscroll;
-    body.style.overscrollBehavior = snapshot.bodyOverscroll;
-    if (snapshot.appScroller) {
-      snapshot.appScroller.style.overflowY = snapshot.appOverflowY;
-      snapshot.appScroller.scrollTop = snapshot.appScrollTop;
-    }
-  };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [enabled, context]);
 }
 
 function ensureModalRoot(): HTMLElement {
@@ -104,16 +64,62 @@ function ensureModalRoot(): HTMLElement {
   return host;
 }
 
-export function ModalLayer({ children }: { children: ReactNode }) {
+export function ModalLayer({
+  children,
+  onEscape,
+}: {
+  children: ReactNode;
+  onEscape?: () => void;
+}) {
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const layerRef = useRef<OverlayIsolationHandle | null>(null);
+  const onEscapeRef = useRef(onEscape);
 
+  useEffect(() => {
+    onEscapeRef.current = onEscape;
+  }, [onEscape]);
+
+  // 根节点创建放在 layout effect 内，避免在 render 阶段产生 DOM 副作用；
+  // 与 0.3.2 相同：宿主创建与隔离获取在同一个 layout effect 内原子完成，
+  // 弹层首次绘制前隔离层已生效，不存在“已挂到模态根但尚未隔离”的中间帧。
   useLayoutEffect(() => {
-    const nextHost = ensureModalRoot();
-    setHost(nextHost);
-    return acquireModalIsolation();
+    if (typeof document === "undefined" || !document.body) return;
+    setHost(ensureModalRoot());
+    const layer = acquireOverlayIsolation();
+    layerRef.current = layer;
+    return () => {
+      layerRef.current = null;
+      layer.release();
+    };
   }, []);
 
-  // 首帧/服务端渲染先保留在原位置，layoutEffect 同步切到 body 下的模态根。
-  if (!host) return <>{children}</>;
-  return createPortal(children, host);
+  // Escape 必须注册在拥有自己的 layerRef 的 ModalLayer 内部。此前由外层
+  // 组件调用 useModalLayerEscape 时会拿到更外层弹层的 layerRef，叠层后
+  // 当前层判断失败，Escape 会关掉下层抽屉或完全无响应。
+  useEffect(() => {
+    if (!host || !onEscape) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const layer = layerRef.current;
+      if (!layer || !isTopOverlayLayer(layer)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onEscapeRef.current?.();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [host, onEscape]);
+
+  if (!host) {
+    // 静态渲染（测试）没有 DOM，保留 children 供 SSR/标记断言使用。
+    if (typeof document === "undefined") return <>{children}</>;
+    return null;
+  }
+  const contextValue: ModalLayerContextValue = { layerRef };
+  return createPortal(
+    <ModalLayerContext.Provider value={contextValue}>
+      {children}
+    </ModalLayerContext.Provider>,
+    host,
+  );
 }

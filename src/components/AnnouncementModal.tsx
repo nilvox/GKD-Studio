@@ -13,6 +13,7 @@ import {
 import {
   type Announcement,
   announcementToUpdateManifest,
+  isAnnouncementUpdateCovered,
   parseTextWithLinks,
   resolveAnnouncementActionTarget,
   setStoredLastReadId,
@@ -21,6 +22,7 @@ import {
   type DownloadProgress,
   UpdateBridgeError,
   downloadApk,
+  getAppVersionInfo,
   hasInstallPermission,
   installApk,
   openInstallSettings,
@@ -48,6 +50,15 @@ export default function AnnouncementModal({
   onCheckUpdate,
 }: AnnouncementModalProps) {
   const isUpdate = announcement.type === "update";
+  // 只有字段完整、安装包可校验的更新公告才允许强制不可关闭；
+  // 配置缺失时保留关闭入口，避免一条坏公告把用户永久困在弹窗里。
+  const canForceUpdate =
+    isUpdate &&
+    Boolean(announcement.apkUrl) &&
+    /^[a-f0-9]{64}$/i.test(announcement.sha256 ?? "") &&
+    typeof announcement.versionCode === "number" &&
+    announcement.versionCode > 0;
+  const unskippable = Boolean(announcement.forced && canForceUpdate);
   const actionTarget = resolveAnnouncementActionTarget(announcement);
   const isUpdateAction = actionTarget === "internal-update";
   const [downloading, setDownloading] = useState(false);
@@ -63,13 +74,13 @@ export default function AnnouncementModal({
   // 键盘 Esc 关闭监听
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !announcement.forced && !downloading) {
+      if (e.key === "Escape" && !unskippable && !downloading) {
         handleDismiss();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [announcement.forced, downloading]);
+  }, [unskippable, downloading]);
 
   function handleDismiss() {
     setStoredLastReadId(announcement.id);
@@ -84,6 +95,17 @@ export default function AnnouncementModal({
       }
       handleDismiss();
       return;
+    }
+    if (announcement.versionCode && window.GkdAndroidBridge?.getAppUpdateInfo) {
+      try {
+        const current = await getAppVersionInfo();
+        if (isAnnouncementUpdateCovered(announcement, current.versionCode)) {
+          handleDismiss();
+          return;
+        }
+      } catch {
+        // 读不到本机版本时继续走正常下载/安装校验。
+      }
     }
 
     // 启动下载
@@ -146,7 +168,7 @@ export default function AnnouncementModal({
       aria-modal="true"
       aria-labelledby="announcement-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !announcement.forced && !downloading) {
+        if (e.target === e.currentTarget && !unskippable && !downloading) {
           handleDismiss();
         }
       }}
@@ -174,7 +196,7 @@ export default function AnnouncementModal({
               </div>
             </div>
           </div>
-          {!announcement.forced && !downloading && (
+          {!unskippable && !downloading && (
             <button
               aria-label="关闭公告"
               className="android-icon-button"
@@ -277,7 +299,7 @@ export default function AnnouncementModal({
           {/* 权限被拒引导 */}
           {permissionDenied ? (
             <>
-              {!announcement.forced && (
+              {!unskippable && (
                 <button
                   className="announcement-btn announcement-btn-secondary"
                   type="button"
@@ -296,7 +318,7 @@ export default function AnnouncementModal({
             </>
           ) : isUpdate ? (
             <>
-              {!announcement.forced && !downloading && (
+              {!unskippable && !downloading && (
                 <button
                   className="announcement-btn announcement-btn-secondary"
                   type="button"

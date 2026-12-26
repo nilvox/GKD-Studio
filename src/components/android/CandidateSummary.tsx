@@ -98,7 +98,8 @@ import {
 
 
 
-import { inlineStatusLabel, renderInlineCandidateActions } from "../AndroidInlineActions";
+import { renderInlineCandidateActions } from "../AndroidInlineActions";
+import { inlineStatusLabel } from "../../lib/inlineTestStatusLabels";
 
 
 

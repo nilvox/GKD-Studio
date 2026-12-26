@@ -19,7 +19,7 @@ import type { GkdSwipeArg, PromptScenarioInfo, SelectorValidation, SwipeDraftCon
 import { draftFromSwipeArg } from "./SwipeTrajectoryBar";
 import { rulePrimarySelectorsForCheck } from "./AndroidAiShared";
 import { CUSTOM_SCENARIO_OPTION_ID } from "../lib/androidLite/uiConstants";
-import { resolvePromptScenarioInfo } from "./android/PromptPanel";
+import { resolvePromptScenarioInfo } from "../lib/promptScenarioInfo";
 import type { useAndroidShellState } from "./android/useAndroidShellState";
 import type { useAndroidConnectionState } from "./android/useAndroidConnectionState";
 import type { useAndroidAiState } from "./android/useAndroidAiState";

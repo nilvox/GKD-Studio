@@ -3,8 +3,8 @@ export async function copyTextToClipboard(text: string): Promise<void> {
   const bridge = window.GkdAndroidBridge;
   if (typeof bridge?.copyToClipboard === "function") {
     try {
-      bridge.copyToClipboard(text);
-      return;
+      // 原生桥必须明确返回 true 才算成功；false 或异常继续尝试 Web 回退。
+      if (bridge.copyToClipboard(text) === true) return;
     } catch {
       // 原生桥异常时继续走浏览器剪贴板或 textarea 回退。
     }
@@ -25,6 +25,7 @@ export async function copyTextToClipboard(text: string): Promise<void> {
 }
 
 function copyWithTextareaFallback(text: string): boolean {
+  if (typeof document === "undefined") return false;
   const textarea = document.createElement("textarea");
   textarea.value = text;
   textarea.setAttribute("readonly", "true");

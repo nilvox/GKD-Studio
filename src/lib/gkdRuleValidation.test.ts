@@ -511,6 +511,12 @@ describe("swipe rule non-strict (external subscription) validation", () => {
           priorityActionMaximum: 2,
           actionCdKey: 11,
           actionMaximumKey: 12,
+        }, {
+          key: 11,
+          matches: ['[vid="shared-cd"]'],
+        }, {
+          key: 12,
+          matches: ['[vid="shared-max"]'],
         }],
       }, {
         key: 1,
@@ -608,5 +614,173 @@ describe("swipe rule non-strict (external subscription) validation", () => {
     expect(hasIssue(validation, "subscription.apps[0].groups[0].rules[0].matchDelay", "type")).toBe(true);
     expect(hasIssue(validation, "subscription.globalGroups[0].rules[0].actionMaximum", "value")).toBe(true);
     expect(hasIssue(validation, "subscription.categories[0].enable", "type")).toBe(true);
+  });
+});
+
+describe("official GKD field alignment", () => {
+  it("accepts scalar scopeKeys (official IArray<Integer>) and validates its reference", () => {
+    const valid = validateAppRuleDraft({
+      id: "com.demo",
+      name: "Demo",
+      groups: [
+        { key: 1, name: "g1", rules: [{ key: 1, matches: "A" }] },
+        { key: 2, name: "g2", scopeKeys: 1, rules: [{ key: 2, preKeys: 1, matches: "B" }] },
+      ],
+    }, { strict: true, validateSelectors: false });
+    expect(valid.valid).toBe(true);
+
+    const missing = validateAppRuleDraft({
+      id: "com.demo",
+      name: "Demo",
+      groups: [{ key: 2, name: "g2", scopeKeys: 99, rules: [{ key: 2, matches: "B" }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(missing.valid).toBe(false);
+    expect(hasIssue(missing, "app.groups[0].scopeKeys", "value")).toBe(true);
+  });
+
+  it("allows global-only subscriptions without apps (official RawSubscription.apps is optional)", () => {
+    const validation = validateSubscriptionDraft({
+      id: 1,
+      name: "全局订阅",
+      version: 1,
+      globalGroups: [{ key: 1, name: "全局", rules: [{ key: 1, matches: "A" }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(validation.valid).toBe(true);
+  });
+
+  it("accepts category desc and rejects rule-level enable in strict mode", () => {
+    const withDesc = validateSubscriptionDraft({
+      id: 1, name: "订阅", version: 1, apps: [],
+      categories: [{ key: 1, name: "分类", desc: "分类说明", enable: null }],
+    }, { strict: true, validateSelectors: false });
+    expect(withDesc.valid).toBe(true);
+
+    const ruleEnable = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", rules: [{ key: 1, matches: "A", enable: false }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(ruleEnable.valid).toBe(false);
+    expect(hasIssue(ruleEnable, "app.groups[0].rules[0].enable", "unknown-field")).toBe(true);
+
+    const groupEnable = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", enable: false, rules: [{ key: 1, matches: "A" }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(groupEnable.valid).toBe(true);
+  });
+
+  it("allows enable on global group apps but rejects it on global rule apps in strict mode", () => {
+    const groupApps = validateGlobalRuleGroup({
+      key: 1, name: "全局", apps: [{ id: "com.demo", enable: false }],
+      rules: [{ key: 1, matches: "A" }],
+    }, { strict: true, validateSelectors: false });
+    expect(groupApps.valid).toBe(true);
+
+    const ruleApps = validateGlobalRuleGroup({
+      key: 1, name: "全局",
+      rules: [{ key: 1, matches: "A", apps: [{ id: "com.demo", enable: true }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(ruleApps.valid).toBe(false);
+    expect(hasIssue(ruleApps, "globalGroup.rules[0].apps[0].enable", "unknown-field")).toBe(true);
+  });
+
+  it("rejects dangling actionCdKey / actionMaximumKey references in the current scope", () => {
+    const invalid = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{
+        key: 1, name: "g", actionCdKey: 99,
+        rules: [{ key: 1, matches: "A", actionMaximumKey: 98 }],
+      }],
+    }, { strict: true, validateSelectors: false });
+    expect(invalid.valid).toBe(false);
+    expect(hasIssue(invalid, "app.groups[0].actionCdKey", "value")).toBe(true);
+    expect(hasIssue(invalid, "app.groups[0].rules[0].actionMaximumKey", "value")).toBe(true);
+
+    const valid = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [
+        { key: 1, name: "base", rules: [{ key: 7, matches: "A" }] },
+        { key: 2, name: "g", scopeKeys: 1, actionCdKey: 7, actionMaximumKey: 7,
+          rules: [{ key: 1, matches: "B", actionCdKey: 7, actionMaximumKey: 7 }] },
+      ],
+    }, { strict: true, validateSelectors: false });
+    expect(valid.valid).toBe(true);
+  });
+
+  it("enforces that position only pairs with clickCenter / longClickCenter when action is explicit", () => {
+    const position = { x: "width / 2", y: "height / 2" };
+    const make = (action?: string) => validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", rules: [{
+        key: 1, matches: "A",
+        ...(action ? { action } : {}),
+        position,
+      }] }],
+    }, { strict: true, validateSelectors: false });
+
+    for (const action of ["click", "longClick", "clickNode", "back", "none"]) {
+      const result = make(action);
+      expect(result.valid, action).toBe(false);
+      expect(hasIssue(result, "app.groups[0].rules[0].position", "value"), action).toBe(true);
+    }
+    expect(make("clickCenter").valid).toBe(true);
+    expect(make("longClickCenter").valid).toBe(true);
+    expect(make().valid).toBe(true);
+  });
+
+  it("rejects legacy cd/delay aliases on global groups and rules in strict mode", () => {
+    const groupAlias = validateGlobalRuleGroup({
+      key: 1, name: "全局", cd: 1000, rules: [{ key: 1, matches: "A" }],
+    }, { strict: true, validateSelectors: false });
+    expect(groupAlias.valid).toBe(false);
+    expect(hasIssue(groupAlias, "globalGroup.cd", "unknown-field")).toBe(true);
+
+    const ruleAlias = validateGlobalRuleGroup({
+      key: 1, name: "全局", rules: [{ key: 1, matches: "A", delay: 100 }],
+    }, { strict: true, validateSelectors: false });
+    expect(ruleAlias.valid).toBe(false);
+    expect(hasIssue(ruleAlias, "globalGroup.rules[0].delay", "unknown-field")).toBe(true);
+  });
+
+  it("rejects a group whose scopeKeys references itself", () => {
+    const result = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", scopeKeys: [1], rules: [{ key: 1, matches: "A" }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(result.valid).toBe(false);
+    expect(hasIssue(result, "app.groups[0].scopeKeys", "value")).toBe(true);
+  });
+
+  it("treats explicit null action as absent when resolving position linkage", () => {
+    const position = { x: "width / 2", y: "height / 2" };
+    const withCenterGroup = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", action: "clickCenter", rules: [{
+        key: 1, matches: "A", action: null, position,
+      }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(withCenterGroup.valid).toBe(true);
+
+    const withClickGroup = validateAppRuleDraft({
+      id: "com.demo", name: "Demo",
+      groups: [{ key: 1, name: "g", action: "click", rules: [{
+        key: 1, matches: "A", action: null, position,
+      }] }],
+    }, { strict: true, validateSelectors: false });
+    expect(withClickGroup.valid).toBe(false);
+    expect(hasIssue(withClickGroup, "app.groups[0].rules[0].position", "value")).toBe(true);
+  });
+
+  it("type-checks optional subscription URLs", () => {
+    const result = validateSubscriptionDraft({
+      id: 1, name: "订阅", version: 1, apps: [],
+      updateUrl: 123,
+      checkUpdateUrl: {},
+      supportUri: [],
+    }, { strict: true, validateSelectors: false });
+    expect(result.valid).toBe(false);
+    expect(hasIssue(result, "subscription.updateUrl", "type")).toBe(true);
+    expect(hasIssue(result, "subscription.checkUpdateUrl", "type")).toBe(true);
+    expect(hasIssue(result, "subscription.supportUri", "type")).toBe(true);
   });
 });

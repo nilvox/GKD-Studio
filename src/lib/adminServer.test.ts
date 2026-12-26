@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 
 const testScratchDir = resolve(process.cwd(), ".scratch/test-admin-server");
 mkdirSync(testScratchDir, { recursive: true });
+process.env.ADMIN_PASSWORD = "test-admin-password";
 process.env.ANNOUNCEMENT_DATA_FILE = resolve(testScratchDir, "announcement.json");
 process.env.ANNOUNCEMENT_HISTORY_FILE = resolve(testScratchDir, "announcement-history.json");
 
@@ -60,7 +61,7 @@ describe("admin/server.mjs", () => {
     const correctRes = await fetch(`${baseUrl}/api/admin/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || "gkd-admin-2026" }),
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
     });
     expect(correctRes.status).toBe(200);
     const json = await correctRes.json();
@@ -73,7 +74,7 @@ describe("admin/server.mjs", () => {
     const loginRes = await fetch(`${baseUrl}/api/admin/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || "gkd-admin-2026" }),
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
     });
     const { token } = await loginRes.json();
 
@@ -111,5 +112,35 @@ describe("admin/server.mjs", () => {
     const html = await res.text();
     expect(html).toContain("GKD 规则工作室");
     expect(html).toContain("公告发布系统");
+  });
+
+  it("rejects invalid versionCode and filters non-string mirror entries", async () => {
+    const loginRes = await fetch(`${baseUrl}/api/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+    });
+    const { token } = await loginRes.json();
+    const invalidRes = await fetch(`${baseUrl}/api/admin/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title: "坏版本号", content: "x", versionCode: "abc" }),
+    });
+    expect(invalidRes.status).toBe(400);
+
+    const validRes = await fetch(`${baseUrl}/api/admin/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        title: "过滤镜像",
+        content: "x",
+        versionCode: 30005,
+        mirrors: ["https://mirror.example.com/a.apk", 123, null, "  "],
+      }),
+    });
+    expect(validRes.status).toBe(200);
+    const validData = await validRes.json();
+    expect(validData.announcement.versionCode).toBe(30005);
+    expect(validData.announcement.mirrors).toEqual(["https://mirror.example.com/a.apk"]);
   });
 });

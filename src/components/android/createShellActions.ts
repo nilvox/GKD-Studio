@@ -164,7 +164,7 @@ import {
 
 
 
-import { inlineStatusLabel } from "../AndroidInlineActions";
+import { inlineStatusLabel } from "../../lib/inlineTestStatusLabels";
 
 
 
@@ -378,6 +378,14 @@ export function createShellActions(
   }
 
   function backHome(): void {
+    // 底部选择器与 AI 模型选择器是挂在页面最上层的临时浮层，
+    // 必须先于其下方的复制面板、节点树和主页面消费返回键。
+    if (sheetSelectRef.current?.dismiss()) {
+      return;
+    }
+    if (aiConfigDialogRef.current?.dismissModelPicker()) {
+      return;
+    }
     if (guideOpen) {
       setGuideOpen(false);
       return;
@@ -392,6 +400,10 @@ export function createShellActions(
     }
     if (nodeTreeOpen) {
       setNodeTreeOpen(false);
+      return;
+    }
+    if (userFeedback) {
+      closeUserFeedback();
       return;
     }
     if (composePanel) {

@@ -17,7 +17,7 @@ export function CopyRulePanel(props: CopyRulePanelProps) {
   const { entered, dragging, panelRef, panelStyle, handleProps, bodyScrollRef } = controller;
 
   return (
-    <ModalLayer>
+    <ModalLayer onEscape={onClose}>
       <div className={"copy-rule-panel-backdrop" + (entered ? " is-open" : "")}>
         <div
           ref={panelRef}

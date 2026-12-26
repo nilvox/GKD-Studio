@@ -10,7 +10,10 @@ export function escapeString(value: string): string {
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "\\r")
     .replace(/\t/g, "\\t")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    .replace(/\u0008/g, "\\b")
+    // 官方选择器字符串支持 \xHH；用转义保留其余控制字符而不是丢字符。
+    .replace(/[\u0000-\u0007\u000b\u000c\u000e-\u001f\u007f]/g, (ch) =>
+      `\\x${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
 }
 
 export function serializeGkdValueExpr(value: GkdValueExpr, parentPrecedence = 0): string {

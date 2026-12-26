@@ -14,6 +14,10 @@ import {
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
 import { useSheetResize } from "./hooks/useSheetResize";
+import {
+  acquireOverlayIsolation,
+  isTopOverlayLayer,
+} from "./hooks/overlayIsolation";
 import "./SheetSelectHost.css";
 
 export interface SheetSelectOption {
@@ -285,8 +289,21 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
     const closeTimerRef = useRef<number | null>(null);
     const openRafRef = useRef<number | null>(null);
     const openedAtRef = useRef(0);
+    const restoreFocusRef = useRef<HTMLSelectElement | null>(null);
     const listboxRef = useRef<HTMLDivElement | null>(null);
     const optionButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    // 只在选项列表自身内部滚动，不用 scrollIntoView 连带滚动整页背景。
+    const scrollOptionIntoListView = useCallback((button: HTMLButtonElement | null) => {
+      const list = listboxRef.current;
+      if (!list || !button) return;
+      const listRect = list.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      if (buttonRect.top < listRect.top) {
+        list.scrollTop -= listRect.top - buttonRect.top;
+      } else if (buttonRect.bottom > listRect.bottom) {
+        list.scrollTop += buttonRect.bottom - listRect.bottom;
+      }
+    }, []);
     const visibleOptions = sheet ? filterSheetSelectOptions(sheet.options, query) : [];
     const visibleOptionsRef = useRef<SheetSelectOption[]>(visibleOptions);
     visibleOptionsRef.current = visibleOptions;
@@ -331,6 +348,7 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
         clearPendingTimers();
         closingRef.current = false;
         openedAtRef.current = Date.now();
+        restoreFocusRef.current = select;
         const nextSheet: SheetState = {
           select,
           options,
@@ -370,26 +388,28 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
       onOpenChangeRef.current?.(isOpen);
     }, [isOpen]);
 
+    // 关闭动画结束、sheet 真正卸载后才恢复触发 select 的焦点；期间 #root 仍保持 inert。
+    useEffect(() => {
+      if (isOpen) return;
+      const trigger = restoreFocusRef.current;
+      restoreFocusRef.current = null;
+      if (!trigger || !trigger.isConnected) return;
+      trigger.focus({ preventScroll: true });
+    }, [isOpen]);
+
     useEffect(() => {
       if (!isOpen) return;
 
-      const html = document.documentElement;
-      const body = document.body;
-      const prev = {
-        htmlOverflow: html.style.overflow,
-        htmlOverscroll: html.style.overscrollBehavior,
-        bodyOverflow: body.style.overflow,
-        bodyOverscroll: body.style.overscrollBehavior,
-      };
-      // 同时锁定 html 与 body，避免 html { overflow-x: clip } 时 body 锁定不传递给视口而穿透滚动底层页面。
-      html.style.overflow = "hidden";
-      html.style.overscrollBehavior = "none";
-      body.style.overflow = "hidden";
-      body.style.overscrollBehavior = "none";
+      // 与 ModalLayer 共用栈式隔离层：锁定 html/body 与 .android-shell（保留 scrollTop）、
+      // 让 #root inert，并在 220ms 关闭动画期间持续持有，直到 sheet 卸载才释放。
+      const isolation = acquireOverlayIsolation();
 
       const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.defaultPrevented) return;
         if (event.key === "Escape") {
+          if (!isTopOverlayLayer(isolation)) return;
           event.preventDefault();
+          event.stopPropagation();
           dismiss();
           return;
         }
@@ -408,7 +428,7 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
           setActiveIndex(nextIndex);
           const nextButton = optionButtonRefs.current[nextIndex];
           nextButton?.focus?.();
-          nextButton?.scrollIntoView?.({ block: "nearest" });
+          scrollOptionIntoListView(nextButton);
           return;
         }
 
@@ -428,12 +448,9 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
 
       return () => {
         window.removeEventListener("keydown", handleKeyDown);
-        html.style.overflow = prev.htmlOverflow;
-        html.style.overscrollBehavior = prev.htmlOverscroll;
-        body.style.overflow = prev.bodyOverflow;
-        body.style.overscrollBehavior = prev.bodyOverscroll;
+        isolation.release();
       };
-    }, [isOpen, dismiss]);
+    }, [isOpen, dismiss, scrollOptionIntoListView]);
 
     useEffect(() => {
       if (!sheet) return;
@@ -444,9 +461,9 @@ export const SheetSelectHost = forwardRef<SheetSelectHostHandle, SheetSelectHost
       if (!isOpen || !sheet) return;
       const initialIndex = findSelectedOptionIndex(sheet.options, sheet.value);
       const initialButton = optionButtonRefs.current[initialIndex];
-      initialButton?.scrollIntoView?.({ block: "nearest" });
+      scrollOptionIntoListView(initialButton);
       initialButton?.focus?.({ preventScroll: true });
-    }, [isOpen, sheet]);
+    }, [isOpen, sheet, scrollOptionIntoListView]);
 
     useEffect(
       () => () => {

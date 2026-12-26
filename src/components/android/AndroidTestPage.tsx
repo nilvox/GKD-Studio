@@ -14,7 +14,7 @@ import type {
   InlineTestStatus,
 } from "../../lib/inlineRuleTesting";
 import type { TestSubscriptionDraft } from "../../lib/testSubscription";
-import { inlineStatusLabel } from "../AndroidInlineActions";
+import { inlineStatusLabel } from "../../lib/inlineTestStatusLabels";
 
 export function AndroidTestPage({
   aiSessions,

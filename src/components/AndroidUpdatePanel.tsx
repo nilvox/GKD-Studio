@@ -6,6 +6,7 @@ import {
   type DownloadProgress,
   type UpdateManifest,
   UpdateBridgeError,
+  cancelActiveApkDownload,
   downloadApk,
   fetchUpdateManifest,
   getAppVersionInfo,
@@ -56,6 +57,10 @@ export default function AndroidUpdatePanel({ onClose }: { onClose: () => void })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => () => {
+    if (downloadingRef.current) cancelActiveApkDownload();
+  }, []);
+
   async function checkForUpdate(): Promise<void> {
     setPhase("checking");
     setErrorMessage(null);
@@ -101,10 +106,15 @@ export default function AndroidUpdatePanel({ onClose }: { onClose: () => void })
       setDownloadedPath(path);
       setPhase("downloaded");
     } catch (cause) {
-      setErrorMessage(
-        cause instanceof UpdateBridgeError ? cause.message : "下载失败",
-      );
-      setPhase("downloadFailed");
+      const message =
+        cause instanceof UpdateBridgeError ? cause.message : "下载失败";
+      if (message.includes("下载已取消")) {
+        setErrorMessage(null);
+        setPhase("available");
+      } else {
+        setErrorMessage(message);
+        setPhase("downloadFailed");
+      }
     } finally {
       downloadingRef.current = false;
     }
@@ -276,6 +286,13 @@ export default function AndroidUpdatePanel({ onClose }: { onClose: () => void })
                   : ""}
               </span>
             )}
+            <button
+              className="android-button"
+              type="button"
+              onClick={() => cancelActiveApkDownload()}
+            >
+              取消下载
+            </button>
           </div>
         )}
 

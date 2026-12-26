@@ -66,6 +66,8 @@ export function UserFeedbackPanel({
   const [draftBroken, setDraftBroken] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const dialog = useRef<HTMLElement>(null);
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const title = useRef<HTMLHeadingElement>(null);
   const maskButton = useRef<HTMLButtonElement>(null);
   const sending = useRef(false);
@@ -84,8 +86,6 @@ export function UserFeedbackPanel({
   useEffect(() => {
     let active = true;
     const previousFocus = document.activeElement;
-    const oldBack = window.__GkdAndroidBack;
-    window.__GkdAndroidBack = () => closeRef.current();
     window.GkdAndroidBridge?.setBackVisible?.(true);
     dialog.current?.focus();
     void loadFeedbackDraft().then((value) => { if (active) setSaved(value); })
@@ -105,8 +105,7 @@ export function UserFeedbackPanel({
     } catch { /* 诊断信息不可用时仍允许反馈。 */ }
     return () => {
       active = false;
-      window.__GkdAndroidBack = oldBack;
-      window.GkdAndroidBridge?.setBackVisible?.(page !== "首页" && page !== "界面错误页");
+      window.GkdAndroidBridge?.setBackVisible?.(pageRef.current !== "首页" && pageRef.current !== "界面错误页");
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
   }, []);

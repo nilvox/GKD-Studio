@@ -183,14 +183,7 @@ async function requestAiCandidatesWithTextFallback({
   }
 
 function finishAiOperation(): void {
-    setAiPendingCount((current) => {
-      const next = Math.max(0, current - 1);
-      if (next === 0) {
-        setAiOperation(null);
-        setAiRequestStartedAt(null);
-      }
-      return next;
-    });
+    setAiPendingCount((current) => Math.max(0, current - 1));
   }
 
   return { commitAiProfileStore, clearCurrentAiConfigLocal, saveAiProfileLocal, applyAiConfigAdjustment, selectAiProfileLocal, deleteAiProfileLocal, testAiConfigLocal, startAiOperation, requestAiCandidatesWithTextFallback, finishAiOperation };

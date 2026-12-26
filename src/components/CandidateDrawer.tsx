@@ -79,8 +79,8 @@ export function CandidateDrawer({
 
   useEffect(() => {
     if (!open) return;
-    setCollapsed(false);
     setFilter("all");
+    setCollapsed(false);
   }, [open]);
 
   useEffect(() => {
@@ -88,20 +88,13 @@ export function CandidateDrawer({
     if (dragging && collapsed) setCollapsed(false);
   }, [dragging, collapsed]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (collapsed) {
-          setCollapsed(false);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose, collapsed]);
+  const handleEscape = () => {
+    if (collapsed) {
+      setCollapsed(false);
+    } else {
+      onClose();
+    }
+  };
 
   const counts = useMemo(() => countCandidateFilters(candidates), [candidates]);
   const filteredCandidates = useMemo(
@@ -129,7 +122,7 @@ export function CandidateDrawer({
   };
 
   return (
-    <ModalLayer>
+    <ModalLayer onEscape={handleEscape}>
     <div
       className={`gkd-sheet-backdrop${collapsed ? " is-preview-collapsed" : ""}`}
       role="presentation"

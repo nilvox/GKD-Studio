@@ -235,4 +235,16 @@ describe("debugLog secret redaction", () => {
     };
     expect(payload.entries.map((entry) => entry.action)).toEqual(["after-trim"]);
   });
+
+  it("drops malformed persisted entries instead of crashing report export", () => {
+    localStorage.setItem(
+      "gkd-rule-studio-debug-log",
+      JSON.stringify([
+        { ts: 123, category: "ai", action: "bad-ts" },
+        { ts: "2026-12-24T00:00:00.000Z", category: "ai", action: "good" },
+      ]),
+    );
+    expect(loadPersistedEntries().map((entry) => entry.action)).toEqual(["good"]);
+    expect(() => exportDebugReport()).not.toThrow();
+  });
 });

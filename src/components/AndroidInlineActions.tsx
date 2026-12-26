@@ -1,18 +1,5 @@
 import type { InlineRuleTestItem, InlineTestStatus } from "../lib/inlineRuleTesting";
-
-export function inlineStatusLabel(status: InlineTestStatus): string {
-  const labels: Record<InlineTestStatus, string> = {
-    idle: "未测试",
-    testing: "测试中",
-    tested: "已测试",
-    ended: "已结束",
-    valid: "有效",
-    invalid: "无效",
-    mistouch: "误触",
-    other: "其他",
-  };
-  return labels[status];
-}
+export { inlineStatusLabel } from "../lib/inlineTestStatusLabels";
 
 export function renderInlineCandidateActions({
   item,
